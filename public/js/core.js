@@ -10,6 +10,7 @@ export function normalize(text) {
   t = t.replace(/[०-९]/g, (d) => DEV_DIGITS[d]);
   t = t.replace(/़/g, ''); // nukta: ज़ -> ज, ड़ -> ड
   t = t.replace(/(\d),(?=\d)/g, '$1'); // 1,500 -> 1500
+  t = t.replace(/(\d)-(?=\d)/g, '$1').replace(/(^|\s)-(?=\d)/g, '$1'); // recogniser variants: 1-50 -> 150, -150 -> 150
   t = t.replace(/₹/g, ' ');
   t = t.replace(/[^\p{L}\p{M}\d.\s']/gu, ' '); // drop punctuation, keep letters, marks, digits
   t = t.replace(/(?<!\d)\.|\.(?!\d)/g, ' '); // keep only decimal points (1.5), drop full stops
@@ -213,7 +214,8 @@ function categoryOf(t, idx, controlWords) {
 export function bestOfAlternatives(alternatives, lex) {
   const parsed = alternatives.filter((a) => a && a.text).map((a) => parseUtterance(a.text, lex));
   if (!parsed.length) return { best: parseUtterance('', lex), ambiguous: null };
-  const score = (p) => p.items.filter((i) => i.amount != null).length * 3 + p.items.length * 2 + p.bare.length;
+  // prefer readings where every number belongs to an item; stray numbers and unknown words count against
+  const score = (p) => p.items.filter((i) => i.amount != null).length * 3 + p.items.length - p.bare.length * 2 - p.unknown.length * 0.5;
   let best = parsed[0];
   for (const p of parsed) if (score(p) > score(best)) best = p;
   let ambiguous = null;

@@ -109,6 +109,16 @@ test/parser.test.js        parser, flags and settlement tests (npm test)
 npm test
 ```
 
+The tests include real outputs we got back from Chrome's `hi-IN` recogniser while testing, and the fixes they forced:
+
+| Spoken | Recogniser returned | How SafarBol copes |
+|---|---|---|
+| हमाली 800 | हमारी 800 | one-letter tolerance maps it to hamali |
+| कांटा 150 | टाटा 150 | one-letter tolerance (kata → kanta) |
+| …एक सौ पचास | 1-50, -150 in the alternatives | hyphenated digits are joined; the top alternative wins ties |
+| सफ़र बोल | सफल बोल / सफल बाल | listed as wake-word variants |
+| मंज़ूर | मंसूर | approval checks every alternative |
+
 CI runs the tests and a `docker compose up` smoke test (no `.env`, no keys) on every push.
 
 ## Honest limits

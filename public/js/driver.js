@@ -541,28 +541,28 @@ async function runDemo() {
   const [godown, toll, pumpP, dhaba, indore] = POIS;
 
   // 1. Loading at the godown, stopped for 4 minutes, then the truck moves off: the app asks.
-  setSuggestions(['Haan, hamali 800, kanta 150', 'Khana dedh sau. Bas.'], 'Godown stop');
+  setSuggestions(['Haan, hamali 800, dharam kanta 150', 'Chai nashta dedh sau. Bas.'], 'Godown stop');
   step(at(godown), 0, 0); await sleep(600);
   step(at(godown), 0, 4 * 60000); await sleep(600);
-  pendingStop = { title: 'Godown stop', suggest: ['Haan, hamali 800, kanta 150', 'Khana dedh sau. Bas.'] };
+  pendingStop = { title: 'Godown stop', suggest: ['Haan, hamali 800, dharam kanta 150', 'Chai nashta dedh sau. Bas.'] };
   step(at(godown, 0.004, 0.004), 12, 30000);
   await untilIdle();
 
   // 2. Toll plaza.
   pendingStop = { title: 'Toll plaza', suggest: ['Cash 350'] };
-  await drive(godown, { lat: toll.lat - 0.001, lng: toll.lng - 0.001 }, 4000);
+  await drive(godown, { lat: toll.lat - 0.001, lng: toll.lng - 0.001 }, 3000);
   await untilIdle();
 
   // 3. Fuel pump: stops for more than a minute.
   pendingStop = { title: 'Fuel pump', suggest: ['Aath hazaar'] };
-  await drive(toll, pumpP, 4000);
+  await drive(toll, pumpP, 3000);
   step(at(pumpP), 0, 20000); await sleep(500);
   step(at(pumpP), 0, 70000);
   await untilIdle();
 
   // 4. Dhaba: a 25-minute tea break, then moving again.
-  pendingStop = { title: 'Dhaba stop', suggest: ['Kuch nahi'] };
-  await drive(pumpP, dhaba, 4000);
+  pendingStop = { title: 'Dhaba stop: try a correction', suggest: ['Chai pachaas', 'Galat', 'Chai tees'] };
+  await drive(pumpP, dhaba, 3000);
   step(at(dhaba), 0, 60000); await sleep(500);
   step(at(dhaba), 0, 25 * 60000); await sleep(500);
   step(at(dhaba, 0.004, 0.004), 12, 30000);
@@ -570,7 +570,7 @@ async function runDemo() {
 
   // 5. Reached Indore.
   pendingStop = null;
-  await drive(dhaba, indore, 4000);
+  await drive(dhaba, indore, 3000);
   setSuggestions(['SafarBol, trip khatam', 'Haan, sahi hai'], 'Reached Indore');
   setStatus('idle', 'Indore pahunch gaye. Boliye: "SafarBol, trip khatam"');
 }

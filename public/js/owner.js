@@ -1,6 +1,6 @@
 // Owner screen: the live trip log, totals, flags, settlement, and questions by voice.
 
-import { summarize, settlement, answerQuestion, fmt, rupees, clock } from './core.js';
+import { summarize, settlement, answerQuestion, parseUtterance, rupees, clock } from './core.js';
 import { createStore, loadLexicon } from './store.js';
 import { speak, listen, canListen } from './voice.js';
 
@@ -128,7 +128,8 @@ async function ask() {
   }
   const q = r.alternatives[0].text;
   $('#question').textContent = `“${q}”`;
-  if (/manzoor|manjoor|मंज़ूर|मंजूर|approve/i.test(q) && st.trip.status === 'settling') {
+  const approving = r.alternatives.some((a) => parseUtterance(a.text, lex).has.approve);
+  if (approving && st.trip.status === 'settling') {
     $('#answer').textContent = 'Approved.';
     return approve();
   }

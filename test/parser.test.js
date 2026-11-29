@@ -39,6 +39,20 @@ test('Hindi and English number words', () => {
   assert.deepEqual(items('toll ₹1,250'), [['toll', 1250]]);
 });
 
+test('real recogniser output from Chrome hi-IN', () => {
+  // "hamali" spoken into Chrome came back as "हमारी"; one-letter tolerance still maps it
+  assert.deepEqual(items('हां हमारी 800 कांटा 150'), [['hamali', 800], ['kanta', 150]]);
+  assert.ok(parseUtterance('सफर बोल ट्रिप खत्म', lex).has.endTrip);
+});
+
+test('more real recogniser variants', () => {
+  assert.deepEqual(items('हां हमारी 800 धर्म कांटा 1-50'), [['hamali', 800], ['kanta', 150]]);
+  assert.deepEqual(items('चाय -50'), [['khana', 50]]);
+  const w = parseUtterance('सफल बोल ट्रिप खत्म', lex);
+  assert.ok(w.wake && w.has.endTrip);
+  assert.ok(parseUtterance('मंसूर', lex).has.approve);
+});
+
 test('accents and misspellings within one letter', () => {
   assert.deepEqual(items('hammali 500'), [['hamali', 500]]);
   assert.deepEqual(items('pancher 300'), [['puncture', 300]]);
@@ -69,6 +83,14 @@ test('context: a bare amount at the pump is diesel, at the toll it is cash toll'
 test('alternatives that disagree on the amount are flagged as ambiguous', () => {
   const r = bestOfAlternatives([{ text: 'hamali 800' }, { text: 'hamali 1800' }], lex);
   assert.deepEqual(r.ambiguous.options, [800, 1800]);
+});
+
+test('the top alternative wins unless another reading is clearly better', () => {
+  const r = bestOfAlternatives([{ text: 'हां हमारी 800 टाटा 150' }, { text: 'हां हमारी 800 टाटा 1 50' }], lex);
+  assert.deepEqual(r.best.items.map((i) => [i.category, i.amount]), [['hamali', 800], ['kanta', 150]]);
+  // equal readings: keep the top one, and ask the driver which amount was meant
+  const r2 = bestOfAlternatives([{ text: 'hamali aath' }, { text: 'hamali 800' }], lex);
+  assert.deepEqual(r2.ambiguous.options, [8, 800]);
 });
 
 test('unusual amounts', () => {

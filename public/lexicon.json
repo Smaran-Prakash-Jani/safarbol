@@ -1,6 +1,6 @@
 {
   "languages": ["hi-IN", "en-IN"],
-  "wakeWords": ["safarbol", "safar bol", "safarboll", "safer bol", "saferbol", "sufferbol", "suffer bol", "safar bolo", "सफरबोल", "सफर बोल", "सफ़र बोल", "सफ़रबोल", "सफर बोलो"],
+  "wakeWords": ["safarbol", "safar bol", "safarboll", "safer bol", "saferbol", "sufferbol", "suffer bol", "safar bolo", "safal bol", "safal bal", "safar bal", "सफरबोल", "सफर बोल", "सफ़र बोल", "सफ़रबोल", "सफर बोलो", "सफल बोल", "सफल बाल", "सफर बाल", "सफलबोल"],
   "categories": {
     "hamali":    { "label": "Hamali",    "hi": "हमाली",    "words": ["hamali", "hammali", "humali", "hamaali", "palledari", "paledari", "loading", "unloading", "mazdoori", "majdoori", "labour", "हमाली", "हम्माली", "पल्लेदारी", "लोडिंग", "अनलोडिंग", "मजदूरी", "मज़दूरी"] },
     "kanta":     { "label": "Kanta",     "hi": "कांटा",     "words": ["kanta", "kaanta", "kata", "weighbridge", "weigh bridge", "dharamkanta", "dharam kanta", "dharm kanta", "कांटा", "काँटा", "कांटे", "कांटा", "धर्मकांटा", "धर्म कांटा", "वेटब्रिज"] },
@@ -34,6 +34,7 @@
     "done":       ["bas", "bus", "bas itna", "itna hi", "aur nahi", "that's all", "thats all", "done", "बस", "इतना ही", "और नहीं"],
     "nothing":    ["kuch nahi", "kuchh nahi", "kuch nai", "nahi hua", "nothing", "कुछ नहीं", "कुछ नही", "नहीं हुआ"],
     "no":         ["nahi", "nahin", "nai", "na", "no", "mat", "नहीं", "नही", "ना", "मत"],
+    "approve":    ["manzoor", "manjoor", "mansoor", "approve", "approved", "मंज़ूर", "मंजूर", "मंसूर"],
     "yes":        ["haan", "han", "haa", "ha", "ji", "ji haan", "sahi", "theek", "thik", "yes", "ok", "okay", "pakka", "bilkul", "manzoor", "हाँ", "हां", "हा", "जी", "सही", "ठीक", "पक्का", "बिल्कुल", "मंज़ूर", "मंजूर"],
     "correction": ["galat", "galt", "gallat", "wrong", "badlo", "गलत", "ग़लत", "बदलो"],
     "delete":     ["hatao", "hata do", "hata", "delete", "mitao", "mita do", "cancel", "हटाओ", "हटा दो", "हटा", "मिटाओ", "मिटा दो"],
