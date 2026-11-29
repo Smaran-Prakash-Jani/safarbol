@@ -36,6 +36,12 @@ jobs:
           curl -fs -X POST http://localhost:3000/api/entries -H 'content-type: application/json' \
             -d '{"entries":[{"category":"toll","amount":350,"payment":"cash"}]}' | grep -q '"amount":350'
           curl -fs http://localhost:3000/api/state | grep -q "cash_toll"
+      - name: Phone-call version answers (simulator API and Twilio webhook, no keys)
+        run: |
+          curl -fs http://localhost:3000/phone.html | grep -q "Phone call version"
+          curl -fs -X POST http://localhost:3000/api/ivr/start -H 'content-type: application/json' -d '{"kind":"incoming"}' | grep -q "Namaste"
+          curl -fs -X POST http://localhost:3000/ivr/twilio/voice -d 'CallSid=CI1' | grep -q "<Gather"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:3000/api/ivr/call -H 'content-type: application/json' -d '{"to":"+919800000000"}')" = "503"
       - name: Logs
         if: always()
         run: docker compose logs

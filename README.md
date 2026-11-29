@@ -32,6 +32,7 @@ Open **http://localhost:3000** in **Google Chrome or Microsoft Edge**, press **S
 | `/demo.html` | Driver phone and owner dashboard side by side, the fastest way to test |
 | `/driver.html` | The driver's phone screen (dashboard mount, earphone) |
 | `/owner.html` | The fleet owner's live screen |
+| `/phone.html` | Phone-call version: a feature phone simulator next to the owner screen |
 
 No microphone? The driver screen falls back to tapping the yellow suggested reply, so every step can still be tested. The voice is the product, though; please use a mic if you can.
 
@@ -66,6 +67,28 @@ The driver never touches the phone.
 
 **Demo trip mode** replays Bhiwandi → Indore in about two minutes through simulated GPS fixes (godown stop, toll plaza, fuel pump, dhaba). The same detector handles real GPS in "Real trip (GPS)" mode.
 
+## Phone-call version: any phone, no app, no internet
+
+Many drivers still carry feature phones, and data drops on highways. SafarBol runs the same conversation over an ordinary phone call.
+
+- **Speech first, keypad always there.** Speak as usual ("hamali 800, kanta 150"), or press `*` for the menu. Two misunderstood answers move to the keypad automatically.
+- **Two ways in.** The driver calls SafarBol, or SafarBol calls the driver when the truck moves off after a stop ("Abhi Dhaba par ruke the. Kuch kharcha hua?").
+- **Same rules as the app:** read-backs, "galat" to correct, "pakka?" for odd amounts, settlement ("trip khatam", then 1 to confirm), and unanswered calls marked for the owner. Entries reach the owner tagged 📞 call.
+
+| Key | Expense | Key | Expense |
+|---|---|---|---|
+| 1 | Hamali | 6 | Puncture |
+| 2 | Kanta | 7 | Parking |
+| 3 | Diesel | 8 | Repair |
+| 4 | Toll | 9 | Check-post |
+| 5 | Khana | 0 | Other |
+
+Then type the amount and press `#`. `#` on its own ends the call.
+
+**Try it:** open `/phone.html`. A feature phone on screen (keypad, call tones, Hindi prompts) sits next to the live owner screen. With the server, the call runs on the server through the same code that answers real calls; on the static live link it runs in the browser.
+
+**On a real phone line (optional):** point a Twilio number's voice webhook at `POST /ivr/twilio/voice`. SafarBol answers with TwiML (`<Gather input="dtmf speech" language="hi-IN">`) and checks Twilio's request signature. `POST /api/ivr/call {"to": "+91…"}` places the "after a stop" call. Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` and `PUBLIC_URL`; without them these answer "key not set" and everything else keeps working.
+
 ## When things go wrong
 
 | Problem | What SafarBol does |
@@ -92,6 +115,8 @@ public/                    browser (plain HTML, CSS, ES modules)
   js/driver.js             the conversation engine, GPS stop/toll/pump detection, demo trip
   js/owner.js              live log, flags, settlement, voice questions
   js/store.js              data layer: server mode (API + SSE) or browser-only mode, plus the offline queue
+  js/ivr.js                the phone-call conversation (speech + keypad), shared by the server and the simulator
+  js/phone.js              the feature-phone simulator
 server/
   index.js                 Node built-in http + node:sqlite, REST API, SSE, audio files
   ai.js                    optional Gemini fallback parser (only if GEMINI_API_KEY is set)

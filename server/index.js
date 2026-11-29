@@ -8,7 +8,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { computeFlags, summarize } from '../public/js/core.js';
+import { computeFlags, summarize, settlement } from '../public/js/core.js';
+import { ivrTurn, newSession, ivrContext } from '../public/js/ivr.js';
 import { aiParse } from './ai.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -188,7 +189,109 @@ async function api(req, res, url) {
     return send(res, r.error ? 503 : 200, r);
   }
 
+  // ---------- phone-call version (IVR) ----------
+  // JSON API used by the phone simulator page.
+  if (m('POST', /^\/api\/ivr\/start$/)) {
+    const b = await readJson(req);
+    const id = crypto.randomUUID();
+    const call = startCall(id, b.kind === 'callback' ? 'callback' : 'incoming', b.place || null);
+    return send(res, 200, { callId: id, ...runTurn(call, { start: true }) });
+  }
+  if (m('POST', /^\/api\/ivr\/turn$/)) {
+    const b = await readJson(req);
+    const call = calls.get(String(b.callId));
+    if (!call) return send(res, 404, { error: 'call not found' });
+    return send(res, 200, runTurn(call, b.input || { silence: true }));
+  }
+  // Outbound call: SafarBol rings the driver after a stop (needs Twilio keys).
+  if (m('POST', /^\/api\/ivr\/call$/)) {
+    const b = await readJson(req);
+    const { TWILIO_ACCOUNT_SID: sid, TWILIO_AUTH_TOKEN: tok, TWILIO_FROM_NUMBER: from, PUBLIC_URL: base } = process.env;
+    if (!sid || !tok || !from || !base) return send(res, 503, { error: 'key not set', needs: ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM_NUMBER', 'PUBLIC_URL'] });
+    if (!/^\+\d{8,15}$/.test(String(b.to || ''))) return send(res, 400, { error: 'phone number must look like +919876543210' });
+    const url = `${base.replace(/\/$/, '')}/ivr/twilio/voice?kind=callback&place=${encodeURIComponent(b.place || '')}`;
+    const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Calls.json`, {
+      method: 'POST',
+      headers: { Authorization: 'Basic ' + Buffer.from(`${sid}:${tok}`).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ To: b.to, From: from, Url: url }),
+    }).catch(() => null);
+    if (!r || !r.ok) return send(res, 502, { error: 'call could not be placed' });
+    return send(res, 200, { ok: true, sid: (await r.json()).sid });
+  }
+
   return send(res, 404, { error: 'not found' });
+}
+
+// Calls in progress (prototype: in memory). Each remembers the entries it created, for "galat".
+const calls = new Map();
+function startCall(id, kind, place) {
+  const call = { session: newSession(kind, place), entryIds: [], stopId: null, at: Date.now() };
+  if (kind === 'callback') {
+    const r = db.prepare('INSERT INTO stops (trip_id, type, place, asked_at) VALUES (?, ?, ?, ?)').run(trip().id, 'call', place, now());
+    call.stopId = r.lastInsertRowid;
+    changed();
+  }
+  calls.set(id, call);
+  for (const [k, c] of calls) if (Date.now() - c.at > 3600000) calls.delete(k);
+  return call;
+}
+function runTurn(call, input) {
+  const r = ivrTurn(call.session, input, ivrContext(state(), summarize, settlement), lex);
+  call.session = r.session;
+  call.at = Date.now();
+  for (const a of r.actions) {
+    if (a.type === 'addEntries') {
+      const t = trip();
+      for (const e of a.entries) call.entryIds.push(insertEntry(t, { ...e, stop_id: call.stopId }).id);
+      if (call.stopId) db.prepare("UPDATE stops SET answered = 'answered' WHERE id = ?").run(call.stopId);
+    } else if (a.type === 'correctLast') {
+      const rows = call.entryIds.map((id) => db.prepare('SELECT * FROM entries WHERE id = ?').get(id)).filter(Boolean);
+      const target = [...rows].reverse().find((x) => x.category === a.category) || rows[rows.length - 1];
+      if (target) db.prepare('UPDATE entries SET amount = ?, updated_at = ? WHERE id = ?').run(a.amount, now(), target.id);
+    } else if (a.type === 'settle') {
+      db.prepare("UPDATE trips SET status = 'settling', driver_confirmed_at = ? WHERE id = ?").run(now(), trip().id);
+    } else if (a.type === 'noAnswer' && call.stopId) {
+      db.prepare("UPDATE stops SET answered = 'not_answered' WHERE id = ?").run(call.stopId);
+    }
+  }
+  if (r.actions.length) changed();
+  return { say: r.say, gather: r.gather, hangup: r.hangup, step: r.session.step };
+}
+
+// ---------- Twilio webhooks: the same conversation on a real phone line ----------
+const xml = (s) => String(s).replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
+function twiml(turn, action) {
+  const say = `<Say language="hi-IN" voice="Polly.Aditi">${xml(turn.say.speech)}</Say>`;
+  if (turn.hangup) return `<?xml version="1.0" encoding="UTF-8"?><Response>${say}<Hangup/></Response>`;
+  const g = turn.gather;
+  const attrs = [`input="${g.mode === 'dtmf' ? 'dtmf' : 'dtmf speech'}"`, 'language="hi-IN"', 'speechTimeout="auto"', 'timeout="6"',
+    `action="${xml(action)}"`, 'method="POST"', g.numDigits ? `numDigits="${g.numDigits}" finishOnKey=""` : `finishOnKey="${g.finishOnKey || '#'}"`];
+  return `<?xml version="1.0" encoding="UTF-8"?><Response><Gather ${attrs.join(' ')}>${say}</Gather><Redirect method="POST">${xml(action + (action.includes('?') ? '&' : '?') + 'silence=1')}</Redirect></Response>`;
+}
+function twilioSignatureOk(req, url, params) {
+  const token = process.env.TWILIO_AUTH_TOKEN;
+  if (!token) return true; // no keys: simulator / local testing only
+  const base = (process.env.PUBLIC_URL || '').replace(/\/$/, '');
+  const data = base + url + [...params.keys()].sort().map((k) => k + params.get(k)).join('');
+  const expected = crypto.createHmac('sha1', token).update(data).digest('base64');
+  const got = String(req.headers['x-twilio-signature'] || '');
+  return got.length === expected.length && crypto.timingSafeEqual(Buffer.from(got), Buffer.from(expected));
+}
+async function twilioVoice(req, res, url) {
+  const params = new URLSearchParams((await readBody(req, 64 * 1024)).toString('utf8'));
+  if (!twilioSignatureOk(req, req.url, params)) return send(res, 403, 'bad signature');
+  const sid = params.get('CallSid') || 'local';
+  let call = calls.get(sid);
+  let turn;
+  if (!call) {
+    call = startCall(sid, url.searchParams.get('kind') === 'callback' ? 'callback' : 'incoming', url.searchParams.get('place') || null);
+    turn = runTurn(call, { start: true });
+  } else if (params.get('SpeechResult')) turn = runTurn(call, { speech: [params.get('SpeechResult')] });
+  else if (params.get('Digits')) turn = runTurn(call, { digits: params.get('Digits') });
+  else turn = runTurn(call, { silence: true });
+  const action = `/ivr/twilio/voice${url.searchParams.get('kind') ? '?kind=' + encodeURIComponent(url.searchParams.get('kind')) : ''}`;
+  res.writeHead(200, { 'Content-Type': 'text/xml; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(twiml(turn, action));
 }
 
 function serveFile(res, file, cache = 'no-cache') {
@@ -203,6 +306,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   try {
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
+    if (req.method === 'POST' && url.pathname === '/ivr/twilio/voice') return await twilioVoice(req, res, url);
     if (url.pathname.startsWith('/audio/')) {
       const name = path.basename(decodeURIComponent(url.pathname.slice(7)));
       return serveFile(res, path.join(AUDIO, name), 'private, max-age=86400');

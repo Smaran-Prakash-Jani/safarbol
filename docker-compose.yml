@@ -10,6 +10,11 @@ services:
       # Optional. Without a key the rule-based parser runs and everything works.
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.5-flash}
+      # Optional: real phone calls via Twilio (the simulator works without them)
+      - TWILIO_ACCOUNT_SID=${TWILIO_ACCOUNT_SID:-}
+      - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN:-}
+      - TWILIO_FROM_NUMBER=${TWILIO_FROM_NUMBER:-}
+      - PUBLIC_URL=${PUBLIC_URL:-}
     volumes:
       - safarbol-data:/app/data
     restart: unless-stopped

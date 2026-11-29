@@ -74,9 +74,9 @@ function render() {
     return `<tr class="${isNew ? 'new' : ''} ${highlight.has(e.id) ? 'hl' : ''} ${flagged.has(e.id) ? 'flagged' : ''} ${e.status}" data-id="${e.id}">
       <td class="time">${clock(e.created_at)}</td>
       <td>${esc(e.place || '—')}</td>
-      <td><span class="chip ${e.category}">${esc(lex.categories[e.category]?.label || e.category)}</span>${e.payment === 'cash' ? ' <span class="chip warn">cash</span>' : ''}</td>
+      <td><span class="chip ${e.category}">${esc(lex.categories[e.category]?.label || e.category)}</span>${e.payment === 'cash' ? ' <span class="chip warn">cash</span>' : ''}${e.note === 'Phone call' ? ' <span class="chip call">📞 call</span>' : ''}</td>
       <td class="amt">${e.amount != null ? rupees(e.amount) : '<em>voice note</em>'}</td>
-      <td class="said">${e.transcript ? `“${esc(e.transcript)}”` : e.note ? esc(e.note) : ''}${e.status === 'pending' ? ' <em>(waiting for network)</em>' : ''}</td>
+      <td class="said">${e.transcript ? `“${esc(e.transcript)}”` : e.note && e.note !== 'Phone call' ? esc(e.note) : ''}${e.status === 'pending' ? ' <em>(waiting for network)</em>' : ''}</td>
       <td>${e.audio_path ? `<button class="play" data-id="${e.id}" aria-label="Play the driver's voice">▶</button>` : ''}</td>
     </tr>`;
   }).join('') : '<tr><td colspan="6" class="empty">Waiting for the driver. Start the demo trip on the driver screen.</td></tr>';

@@ -118,7 +118,7 @@ function render() {
   const recent = [...st.entries].reverse().slice(0, 3);
   $('#recent').innerHTML = recent.length ? recent.map((e) => `
     <li class="${e.status}">
-      <span class="cat">${lex.categories[e.category]?.label || e.category}${e.payment === 'cash' ? ' · cash' : ''}</span>
+      <span class="cat">${lex.categories[e.category]?.label || e.category}${e.payment === 'cash' ? ' · cash' : ''}${e.note === 'Phone call' ? ' · 📞' : ''}</span>
       <span class="amt">${e.amount != null ? rupees(e.amount) : 'voice note'}</span>
       <span class="meta">${e.status === 'pending' ? 'waiting for network' : clock(e.created_at)}${e.place ? ' · ' + esc(e.place) : ''}</span>
     </li>`).join('') : '<li class="empty">No entries yet</li>';

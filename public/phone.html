@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SafarBol · Phone call version</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="demo phone-page" data-call="off">
+<div class="bar">
+  <span class="brand">Safar<b>Bol</b></span>
+  <ol>
+    <li><b>No app, no internet:</b> any phone</li>
+    <li><b>1</b> Call SafarBol, or let SafarBol call after a stop</li>
+    <li><b>2</b> Speak, or press <b>*</b> for the keypad menu</li>
+    <li><b>3</b> Watch the owner screen</li>
+  </ol>
+  <a href="./">About</a>
+</div>
+<div class="stage">
+  <div class="fp-col">
+    <div class="fp-actions">
+      <button class="btn primary" id="btn-call">📞 Driver calls SafarBol</button>
+      <button class="btn ghost" id="btn-ring">🔔 SafarBol calls after a stop</button>
+    </div>
+    <div class="fp" aria-label="Feature phone">
+      <div class="fp-speaker"></div>
+      <div class="fp-lcd">
+        <div class="lcd-top"><span id="lcd-status">Ready</span><span id="lcd-time"></span></div>
+        <p id="lcd-caption"></p>
+        <p id="lcd-you"></p>
+      </div>
+      <div class="fp-calls">
+        <button id="green" aria-label="Call or answer">📞</button>
+        <button id="red" aria-label="End call">✕</button>
+      </div>
+      <div class="fp-keys">
+        <button data-key="1">1<small>hamali</small></button><button data-key="2">2<small>kanta</small></button><button data-key="3">3<small>diesel</small></button>
+        <button data-key="4">4<small>toll</small></button><button data-key="5">5<small>khana</small></button><button data-key="6">6<small>puncture</small></button>
+        <button data-key="7">7<small>parking</small></button><button data-key="8">8<small>repair</small></button><button data-key="9">9<small>check-post</small></button>
+        <button data-key="*">*<small>menu</small></button><button data-key="0">0<small>other</small></button><button data-key="#">#<small>done</small></button>
+      </div>
+    </div>
+    <p class="fp-hint" id="hint">Speak in Hindi or Hinglish after each question, or use the keypad: a number picks the expense type, then type the amount and press #.</p>
+    <p class="fp-mode" id="mode"></p>
+  </div>
+  <div class="desk"><iframe src="owner.html?embed" title="Owner dashboard" allow="microphone; autoplay"></iframe></div>
+</div>
+<script type="module" src="js/phone.js"></script>
+</body>
+</html>
