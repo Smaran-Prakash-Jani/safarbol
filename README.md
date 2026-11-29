@@ -4,6 +4,10 @@
 
 Built for the Scaler × Wispr Flow "India Runs on Voice" hackathon, theme **Livelihoods and small business**, by team **MAD ANGLES**.
 
+**Demo video (2:34):** https://youtu.be/62uH4z26X64
+
+**Pitch deck:** [docs/SafarBol-pitch-deck.pdf](docs/SafarBol-pitch-deck.pdf)
+
 **Live demo:** https://safarbol.vercel.app (open `/demo.html` for the driver phone and owner screen side by side). The live link runs in browser-only mode; `docker compose up` runs the full server with SQLite.
 
 ---

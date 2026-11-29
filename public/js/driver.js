@@ -369,6 +369,7 @@ async function correction() {
   if (!changes.length && p.bare.length) changes.push([targets[targets.length - 1], { amount: p.bare[0] }]);
   if (!changes.length) { await say(PHRASES.notChanged); return; }
   for (const [e, patch] of changes) {
+    patch.transcript = `${e.transcript ? e.transcript + ' → ' : ''}galat: ${p.text}`; // keep what was said both times
     await store.updateEntry(e.id, patch);
     Object.assign(e, patch);
     await say(phraseChanged(e, lex));
