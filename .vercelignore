@@ -1,0 +1,6 @@
+server
+test
+data
+.github
+Dockerfile
+docker-compose.yml
