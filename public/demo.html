@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SafarBol · Live demo</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="demo">
+<div class="bar">
+  <span class="brand">Safar<b>Bol</b></span>
+  <ol>
+    <li><b>1</b> Press <b>Start demo trip</b> on the phone</li>
+    <li><b>2</b> Answer out loud when it asks</li>
+    <li><b>3</b> Watch the owner screen fill in</li>
+  </ol>
+  <a href="./">About</a>
+</div>
+<div class="stage">
+  <div class="phone"><iframe src="driver.html?embed" title="Driver phone" allow="microphone; autoplay; screen-wake-lock"></iframe></div>
+  <div class="desk"><iframe src="owner.html?embed" title="Owner dashboard" allow="microphone; autoplay"></iframe></div>
+</div>
+<script>
+  // demo.html?taps opens the driver screen in tap mode (testing without a microphone)
+  if (new URLSearchParams(location.search).has('taps')) document.querySelector('.phone iframe').src = 'driver.html?embed&taps';
+</script>
+</body>
+</html>

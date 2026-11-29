@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>SafarBol · Driver</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="driver" data-state="off">
+<div class="wrap">
+  <header><span class="brand">Safar<b>Bol</b></span><span id="truck">…</span></header>
+
+  <section class="status-card" aria-live="polite">
+    <div class="mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
+    <p id="status">Trip shuru karein</p>
+    <p id="status-sub"></p>
+    <p id="said"></p>
+    <p id="heard"></p>
+  </section>
+
+  <div class="net" id="net" hidden></div>
+
+  <div class="banner" id="suggest" hidden>
+    <div class="txt"><small id="banner-title">Demo</small>Try saying: <b id="suggest-text"></b></div>
+    <button id="suggest-tap" title="For testing without a microphone">No mic? Tap</button>
+  </div>
+  <div class="quick" id="quick" hidden>
+    <span>Tap mode:</span>
+    <button data-reply="Haan">Haan</button><button data-reply="Nahi">Nahi</button><button data-reply="Bas">Bas</button><button data-reply="Galat">Galat</button><button data-reply="Kuch nahi">Kuch nahi</button>
+  </div>
+
+  <div class="money">
+    <div><small>Advance bacha</small><b>₹<span id="balance">0</span></b></div>
+    <div class="spent"><small>Kharcha</small><b id="spent">₹0</b></div>
+  </div>
+
+  <div class="route" aria-hidden="true">
+    <div class="line"></div>
+    <div class="dot" style="left:0%"><span>Bhiwandi</span></div>
+    <div class="dot" style="left:16%"><span>Toll</span></div>
+    <div class="dot" style="left:26%"><span>Pump</span></div>
+    <div class="dot" style="left:52%"><span>Dhaba</span></div>
+    <div class="dot" style="left:100%"><span>Indore</span></div>
+    <div id="truck-dot" style="left:0%">🚚</div>
+  </div>
+
+  <ul id="recent"></ul>
+
+  <div class="controls">
+    <button class="btn primary start" id="start-demo">▶ Start demo trip</button>
+    <button class="btn ghost start" id="start-gps">Real trip (GPS)</button>
+  </div>
+
+  <div class="tools">
+    <label><input type="checkbox" id="offline"> Simulate no network</label>
+    <button id="reset">Reset demo</button>
+  </div>
+</div>
+
+<div class="overlay" id="mic-help" hidden>
+  <div>
+    <h2>Microphone chahiye</h2>
+    <p class="why"></p>
+    <ol>
+      <li>Open this page in Google Chrome or Microsoft Edge.</li>
+      <li>Tap the lock icon next to the address, then Microphone → Allow.</li>
+      <li>Check that no other app is using the microphone.</li>
+      <li>Reload the page.</li>
+    </ol>
+    <div class="controls"><button class="btn primary" id="mic-reload">Reload</button><button class="btn ghost" id="mic-skip">Continue with taps</button></div>
+  </div>
+</div>
+<script type="module" src="js/driver.js"></script>
+</body>
+</html>

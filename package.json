@@ -1,0 +1,13 @@
+{
+  "name": "safarbol",
+  "version": "1.0.0",
+  "description": "Hands-free trip expense log for Indian truck drivers, by voice.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": { "node": ">=22.13" },
+  "license": "MIT"
+}

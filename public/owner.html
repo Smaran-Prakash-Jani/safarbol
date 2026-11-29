@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SafarBol · Owner</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="owner">
+<div class="wrap owner-wrap">
+  <header class="top">
+    <div>
+      <span class="brand">Safar<b>Bol</b></span> <span class="muted">· Owner</span>
+      <h1 id="trip-title">…</h1>
+      <div id="trip-meta"></div>
+    </div>
+    <span id="mode"></span>
+  </header>
+
+  <section class="kpis">
+    <div class="kpi"><small>Advance</small><b id="k-advance">₹0</b></div>
+    <div class="kpi"><small>Spent</small><b id="k-spent">₹0</b></div>
+    <div class="kpi left"><small>Advance left</small><b id="k-left">₹0</b></div>
+    <div class="kpi"><small>Stops answered</small><b id="k-stops">0</b></div>
+  </section>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Live trip log <span id="log-count"></span></h2>
+      <table>
+        <thead><tr><th>Time</th><th>Place</th><th>Category</th><th>Amount</th><th class="said">Driver said</th><th></th></tr></thead>
+        <tbody id="log"></tbody>
+      </table>
+    </section>
+
+    <aside class="side">
+      <section class="card">
+        <h2>Ask by voice</h2>
+        <div class="ask">
+          <button id="ask" aria-label="Ask a question by voice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+          <div><p id="question">Tap and ask: “sabse bada kharcha kaunsa?”</p><p id="answer"></p></div>
+        </div>
+        <div class="ask-extra">
+          <select id="lang" aria-label="Language"><option value="hi-IN">हिंदी / Hinglish</option><option value="en-IN">English (India)</option></select>
+          <button data-q="sabse bada kharcha kaunsa?">Sabse bada?</button>
+          <button data-q="MH-04 ka aaj ka kharcha?">Aaj ka kharcha?</button>
+          <button data-q="koi gadbad?">Flags?</button>
+        </div>
+      </section>
+      <section class="card"><h2>Flags <span id="flags-count"></span></h2><ul id="flags"></ul></section>
+      <section class="card" id="settle-card"><h2>Settlement</h2><div id="settle"></div></section>
+      <section class="card"><h2>By category</h2><ul id="cats"></ul></section>
+    </aside>
+  </div>
+  <footer><span>Every entry keeps the driver's voice clip: the receipt for spends that never get a bill.</span><button id="reset">Reset demo</button></footer>
+</div>
+<script type="module" src="js/owner.js"></script>
+</body>
+</html>

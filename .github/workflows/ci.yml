@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Parser and flag tests
+        run: npm test
+
+  docker-compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: docker compose up (no .env, no keys)
+        run: docker compose up -d --build
+      - name: Wait for the app on port 3000
+        run: |
+          for i in $(seq 1 30); do
+            curl -fs http://localhost:3000/api/health && break
+            sleep 2
+          done
+          curl -fs http://localhost:3000/api/health
+      - name: Main screen and API respond
+        run: |
+          curl -fs http://localhost:3000/ | grep -q "SafarBol"
+          curl -fs http://localhost:3000/driver.html | grep -q "Start demo trip"
+          curl -fs http://localhost:3000/api/state | grep -q "MH-04-AB-1234"
+          curl -fs -X POST http://localhost:3000/api/entries -H 'content-type: application/json' \
+            -d '{"entries":[{"category":"toll","amount":350,"payment":"cash"}]}' | grep -q '"amount":350'
+          curl -fs http://localhost:3000/api/state | grep -q "cash_toll"
+      - name: Logs
+        if: always()
+        run: docker compose logs
+      - run: docker compose down -v
