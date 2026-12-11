@@ -115,7 +115,7 @@ test('flags, totals and settlement', () => {
   const types = computeFlags(trip, stops, entries, lex).map((f) => f.type).sort();
   assert.deepEqual(types, ['cash_toll', 'duplicate', 'hamali_high', 'not_answered']);
   assert.equal(summarize(trip, entries).spent, 1850);
-  assert.deepEqual(settlement(trip, entries), { spent: 1850, advance: 15000, toReturn: 13150 });
+  assert.deepEqual(settlement(trip, entries), { spent: 1850, advance: 15000, topup: 0, toReturn: 13150 });
 });
 
 test('owner questions', () => {

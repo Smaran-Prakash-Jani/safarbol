@@ -1,5 +1,7 @@
-// Voice in and out: Web Speech API recognition (hi-IN / en-IN) and speechSynthesis replies.
+// Voice in and out: Web Speech API recognition (hi-IN / kn-IN / en-IN) and speechSynthesis replies.
 // No keys needed. Recognition runs in Chrome and Edge.
+
+import { knForHindiVoice } from './core.js';
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const canListen = Boolean(SR);
@@ -15,8 +17,14 @@ function voiceFor(lang) {
     voices.find((v) => v.lang && v.lang.startsWith(base)) || null;
 }
 
+/** Is there a voice for this language? (Android has Kannada; desktop Chrome does not.) */
+export const hasVoice = (lang) => voices.some((v) => v.lang && v.lang.replace('_', '-').startsWith(lang.split('-')[0]));
+
 /** Speak a phrase. Resolves when finished (or after a safety timeout). */
 export function speak(speech, { lang = 'hi-IN', rate = 1 } = {}) {
+  // No Kannada voice on this device: the Hindi voice reads the Kannada sentence written in Devanagari,
+  // which a Kannada speaker follows easily (both scripts spell sounds the same way).
+  if (lang === 'kn-IN' && !hasVoice('kn-IN')) { speech = knForHindiVoice(speech); lang = 'hi-IN'; }
   return new Promise((resolve) => {
     if (!canSpeak || !speech) return resolve();
     speechSynthesis.cancel();

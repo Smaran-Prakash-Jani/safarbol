@@ -139,6 +139,12 @@ class ServerStore extends BaseStore {
   deleteEntry(id) { return this.req('DELETE', `api/entries/${id}`); }
   settle() { return this.json('POST', 'api/trip/settle'); }
   approve() { return this.json('POST', 'api/trip/approve'); }
+  async addRequest(r, audio) {
+    let audio_path = null;
+    if (audio) audio_path = (await this.req('POST', 'api/audio', audio, { 'Content-Type': audio.type || 'audio/webm' })).audio_path;
+    return this.json('POST', 'api/requests', { ...r, audio_path });
+  }
+  decideRequest(id, approve) { return this.json('POST', `api/requests/${id}/${approve ? 'approve' : 'decline'}`); }
   async reset() { await this.json('POST', 'api/reset'); }
   async audioUrl(entry) {
     if (!entry.audio_path) return null;
@@ -148,12 +154,11 @@ class ServerStore extends BaseStore {
 
 // ---------- browser-only backend (static hosting) ----------
 const KEY = 'safarbol:v1';
+const seedTrip = () => ({ id: 1, owner: 'Gupta Roadways', truck: 'MH-04-AB-1234', driver: 'Ramesh', origin: 'Bhiwandi', destination: 'Indore',
+  advance: 15000, fastag: 1, status: 'running', driver_confirmed_at: null, owner_approved_at: null, created_at: nowIso(),
+  route_km: 560, kmpl: 4, diesel_price: 98, driver_upi: 'ramesh@example', topup: 0 });
 function seedState() {
-  return {
-    trip: { id: 1, owner: 'Gupta Roadways', truck: 'MH-04-AB-1234', driver: 'Ramesh', origin: 'Bhiwandi', destination: 'Indore',
-      advance: 15000, fastag: 1, status: 'running', driver_confirmed_at: null, owner_approved_at: null, created_at: nowIso() },
-    stops: [], entries: [], nextId: 1,
-  };
+  return { trip: seedTrip(), stops: [], entries: [], requests: [], nextId: 1 };
 }
 
 class LocalStore extends BaseStore {
@@ -163,7 +168,13 @@ class LocalStore extends BaseStore {
     this.chan = 'BroadcastChannel' in window ? new BroadcastChannel('safarbol') : null;
   }
   read() {
-    try { return JSON.parse(localStorage.getItem(KEY)) || seedState(); } catch { return seedState(); }
+    let db;
+    try { db = JSON.parse(localStorage.getItem(KEY)) || seedState(); } catch { db = seedState(); }
+    // a browser that ran the older demo keeps its trip, with the newer settings filled in
+    db.trip = { ...seedTrip(), ...db.trip };
+    for (const k of ['route_km', 'kmpl', 'diesel_price', 'driver_upi']) if (db.trip[k] == null) db.trip[k] = seedTrip()[k];
+    db.requests ||= [];
+    return db;
   }
   write(db) {
     try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* storage full or blocked */ }
@@ -174,7 +185,7 @@ class LocalStore extends BaseStore {
     const db = this.read();
     const entries = db.entries.filter((e) => e.status !== 'deleted');
     await this.loadPending();
-    return this.withPending({ mode: 'local', trip: db.trip, stops: db.stops, entries,
+    return this.withPending({ mode: 'local', trip: db.trip, stops: db.stops, entries, requests: db.requests,
       flags: computeFlags(db.trip, db.stops, entries, this.lex), summary: summarize(db.trip, entries) });
   }
   start() {
@@ -226,6 +237,30 @@ class LocalStore extends BaseStore {
   async deleteEntry(id) { return this.updateEntry(id, { status: 'deleted' }); }
   async settle() { const db = this.read(); Object.assign(db.trip, { status: 'settling', driver_confirmed_at: nowIso() }); this.write(db); }
   async approve() { const db = this.read(); Object.assign(db.trip, { status: 'settled', owner_approved_at: nowIso() }); this.write(db); }
+  async addRequest(r, audio) {
+    const db = this.read();
+    let audio_path = null;
+    if (audio) {
+      audio_path = `local-${uid()}`;
+      try { await idbPut('clips', audio, audio_path); } catch { audio_path = null; }
+    }
+    const amount = Math.round(Number(r.amount));
+    const row = { id: db.nextId++, trip_id: db.trip.id, amount, transcript: r.transcript || null, place: r.place || null,
+      audio_path, status: 'pending', created_at: nowIso(), decided_at: null };
+    db.requests.push(row);
+    this.write(db);
+    return row;
+  }
+  async decideRequest(id, approve) {
+    const db = this.read();
+    const r = db.requests.find((x) => x.id === id);
+    if (r && r.status === 'pending') {
+      Object.assign(r, { status: approve ? 'approved' : 'declined', decided_at: nowIso() });
+      if (approve) db.trip.topup = (db.trip.topup || 0) + r.amount;
+      this.write(db);
+    }
+    return r;
+  }
   async reset() {
     try { localStorage.removeItem(KEY); } catch { /* ignore */ }
     try { const db = await idb(); db.transaction('clips', 'readwrite').objectStore('clips').clear(); } catch { /* ignore */ }

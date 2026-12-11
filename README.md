@@ -1,6 +1,6 @@
 # SafarBol: trip expenses by voice, for India's truck drivers
 
-**Truck ka kharcha, bol ke likho.** SafarBol is a hands-free trip expense log for Indian truck drivers and the small fleet owners who pay them. The app asks at the right moment, the driver answers by voice, and the owner sees every rupee appear live, with the driver's own voice saved as the receipt.
+**Truck ka kharcha, bol ke likho.** SafarBol is a hands-free trip expense log for Indian truck drivers and the small fleet owners who pay them. The app asks at the right moment, the driver answers by voice in **Hindi or Kannada**, and the owner sees every rupee appear live, with the driver's own voice saved as the receipt. When the advance runs low, the driver asks for more by voice and the owner approves by voice.
 
 Built for the Scaler × Wispr Flow "India Runs on Voice" hackathon, theme **Livelihoods and small business**, by team **MAD ANGLES**.
 
@@ -52,20 +52,59 @@ The driver never touches the phone.
 |---|---|---|---|
 | Truck moves again after a stop of 3+ minutes | "Abhi ruke the. Kuch kharcha hua?" | "Haan, hamali 800, kanta 150." | Both saved at once with time, GPS, transcript and the voice clip. App: "Likh liya: hamali 800, kanta 150. Aur kuch?" |
 | | | "Khana dedh sau. Bas." | App: "Teen cheezein likhi. Advance mein 13,900 bache." |
-| Passing a toll plaza | "Toll FASTag se gaya ya cash?" | "Cash 350." | Saved as toll ₹350 cash, and flagged for the owner (the truck has FASTag) |
+| Passing a toll plaza | "Toll FASTag se gaya ya cash?" | "Cash 980." | Saved as toll ₹980 cash, and flagged for the owner: the truck has FASTag (₹490 at Ghoti), and cash costs double, so ₹490 is lost |
 | Stopped at a fuel pump for 1+ minute | "Diesel kitna dalwaya?" | "Aath hazaar." | Saved as diesel ₹8,000 (context: a bare amount at a pump is diesel) |
 | A tea break | "Abhi ruke the. Kuch kharcha hua?" | "Kuch nahi." | "Theek hai." The stop is marked answered |
 | Any time | | "SafarBol, likho" or the earphone button | "Haan, boliye. Kya kharcha hua?" |
 | Within 10 s of a read-back | | "Galat" … "kanta 200" | "Kanta 200 kar diya." |
 | Any time | | "SafarBol, advance kitna bacha?" | "Advance mein 13,900 bache." |
 | Any time | | "SafarBol, pichhli entry hatao" | "Khana 150 hataun?" … "haan" … "Hata diya." |
+| Advance running low | | "SafarBol, owner se teen hazaar maango" | "Owner ko 3,000 ki maang bhej di." The owner hears the driver's voice and says "manzoor". Driver: "Owner ne 3,000 bhej diye. Advance mein 7,890 bache." |
 | End of trip | | "SafarBol, trip khatam" | "Kul kharcha 9,450. Advance 15,000. 5,550 owner ko wapas. Sahi hai?" … "haan" → owner approves by saying "manzoor" |
 
 **Owner side:** the trip log updates within a second (Server-Sent Events), each entry has a ▶ button that plays the driver's own voice, and the owner can ask by voice in Hindi or English: "sabse bada kharcha kaunsa?", "MH-04 ka aaj ka kharcha?", "koi gadbad?". Answers are spoken and the matching rows light up.
 
-**Flags:** cash toll on a FASTag truck, hamali above ₹1,000 at one stop, the same category and amount twice within 30 minutes, any stop not answered.
+**Flags, each with the money at stake:** cash toll on a FASTag truck (cash costs 2× the FASTag fee since 15 Nov 2025, so half is lost), a cash toll above the plaza's known cash fee, diesel above what the route needs, hamali above ₹1,000 at one stop, the same category and amount twice within 30 minutes, any stop not answered.
 
-**Demo trip mode** replays Bhiwandi → Indore in about two minutes through simulated GPS fixes (godown stop, toll plaza, fuel pump, dhaba). The same detector handles real GPS in "Real trip (GPS)" mode.
+**Demo trip mode** replays Bhiwandi → Indore in about two minutes through simulated GPS fixes (godown stop, toll plaza, fuel pump, dhaba, then a money request). The same detector handles real GPS in "Real trip (GPS)" mode.
+
+## Kannada: the same conversation, in the driver's own language
+
+Tap **ಕನ್ನಡ** at the top of the driver screen. SafarBol listens with the `kn-IN` recogniser and replies in Kannada.
+
+| App says | Driver says | Saved |
+|---|---|---|
+| "Eega nillisidri. Enaadru kharchu aaytaa?" (ಈಗ ನಿಲ್ಲಿಸಿದ್ರಿ. ಏನಾದ್ರೂ ಖರ್ಚು ಆಯ್ತಾ?) | "ಹಮಾಲಿಗೆ 800, ಕಾಂಟಾಕ್ಕೆ 150" | hamali ₹800, kanta ₹150 |
+| "Diesel eshtu haakisidri?" | "ಎಂಟು ಸಾವಿರ" (entu saavira) | diesel ₹8,000 |
+| "Baredukonde. Innenaadru?" | "ತಪ್ಪು" (tappu) … "tea moovattu" | correction: khana ₹30 |
+| | "SafarBol, mooru saavira duddu beku" | money request ₹3,000 |
+
+- **One pipeline for two scripts.** Kannada and Devanagari share one Unicode layout (both come from ISCII), so every Kannada letter is shifted onto its Devanagari twin and runs through the same lexicon, transliteration and fuzzy matching. Adding Kannada was a word list, not a second parser.
+- **Kannada grammar:** case endings are stripped before matching (hamali-*ge*, kanta-*kke*, ooTa-*kke*), and Kannada number words work, including compounds (*eradu saavira entunooru* = 2,800, *ondoovare saavira* = 1,500).
+- **Voice out:** Android phones speak Kannada with the Google Kannada voice. Desktop Chrome has no Kannada voice, so the Hindi voice reads the Kannada sentence written in Devanagari, which a Kannada speaker follows easily.
+- The owner screen marks Kannada entries with a ಕನ್ನಡ chip; the category and amount are the same for every language.
+
+## Money on the road: ask by voice, approve by voice
+
+Drivers run out of cash mid-trip and have to call the owner, who is often busy. With SafarBol the driver says **"SafarBol, owner se teen hazaar maango"** (Kannada: *"mooru saavira duddu beku"*). The owner screen shows the request with the driver's voice clip; the owner taps **Approve** or says **"manzoor"**. The driver hears *"Owner ne 3,000 bhej diye. Advance mein 7,890 bache."*, the advance and settlement update, and the owner gets a **Pay by UPI** button: a standard `upi://pay` link that opens GPay, PhonePe or Paytm with the amount filled in. (The demo uses `ramesh@example`, which no UPI app accepts, so no money moves.)
+
+## Diesel check
+
+Diesel is the biggest cost on a trip and the place owners lose the most. Each trip has a route distance and the truck's own km per litre (the owner knows it), so SafarBol knows what the trip should need: Bhiwandi → Indore is about 560 km; at 4 km/l that is ~140 l, about ₹13,720 at ₹98/l. The owner screen shows claimed vs expected live, and a flag appears when claims go 10% over. The owner can also ask "diesel kitna gaya?".
+
+## End-of-trip summary on WhatsApp
+
+After the driver confirms the settlement, the owner taps **Share summary on WhatsApp**: totals by category, top-ups, what the driver returns, every flag with the money at stake, and the time the driver confirmed by voice. It opens WhatsApp with the text ready; the owner picks who gets it.
+
+## Numbers used, and where they come from
+
+| Number | Value | Source |
+|---|---|---|
+| Ghoti toll plaza, truck, FASTag | ₹490 single journey (fee effective 1 Jul 2025) | NHAI fee notice, via goodreturns.in |
+| Cash toll without a valid FASTag | 2× the fee (UPI 1.25×), from 15 Nov 2025 | National Highways Fee (Third Amendment) Rules, 2025 |
+| Diesel price on the route | ₹98/l (Mumbai ₹97.83 on 8 Dec 2026) | goodreturns.in fuel prices |
+| Loaded 10-wheeler mileage | 4 km/l (BharatBenz 2826R: 4–5 km/l) | trucksbuses.com listings; the owner sets the real figure per truck |
+| Bhiwandi → Indore | ~560 km by road | Demo route |
 
 ## Phone-call version: any phone, no app, no internet
 
@@ -109,7 +148,7 @@ Then type the amount and press `#`. `#` on its own ends the call.
 
 ```
 public/                    browser (plain HTML, CSS, ES modules)
-  lexicon.json             every word the app listens for: categories (Latin + Devanagari), numbers, commands
+  lexicon.json             every word the app listens for: categories (Latin, Devanagari, Kannada), numbers, commands, limits, toll fees
   js/core.js               parser, flags, totals, settlement, spoken phrases (shared with the server)
   js/voice.js              Web Speech API recognition + speechSynthesis, voice clip recording, wake-word loop
   js/driver.js             the conversation engine, GPS stop/toll/pump detection, demo trip
@@ -121,6 +160,7 @@ server/
   index.js                 Node built-in http + node:sqlite, REST API, SSE, audio files
   ai.js                    optional Gemini fallback parser (only if GEMINI_API_KEY is set)
 test/parser.test.js        parser, flags and settlement tests (npm test)
+test/finale.test.js        Kannada, money requests, diesel and toll checks, WhatsApp summary, server API
 ```
 
 - **Zero dependencies.** Node's built-in `http` and `node:sqlite`; no build step.
@@ -128,9 +168,9 @@ test/parser.test.js        parser, flags and settlement tests (npm test)
 - **Rule-based first.** The parser is deterministic and tested; the optional AI parser only runs when the rules understand nothing.
 - **Adding a language** means adding words to `lexicon.json`, not code.
 
-**Tables:** `trips` (truck, driver, advance, fastag, status), `stops` (trip_id, type, place, lat, lng, asked_at, answered), `entries` (trip_id, stop_id, category, amount, payment, place, lat, lng, audio_path, transcript, status, created_at).
+**Tables:** `trips` (truck, driver, advance, fastag, status, route_km, kmpl, diesel_price, driver_upi, topup), `stops` (trip_id, type, place, lat, lng, asked_at, answered), `entries` (trip_id, stop_id, category, amount, payment, place, lat, lng, audio_path, transcript, status, created_at), `requests` (trip_id, amount, transcript, place, audio_path, status, created_at, decided_at). Older databases are upgraded in place on start.
 
-**API:** `GET /api/state`, `GET /api/events` (SSE), `POST /api/stops`, `PATCH /api/stops/:id`, `POST /api/entries`, `PATCH|DELETE /api/entries/:id`, `POST /api/audio`, `POST /api/trip/settle`, `POST /api/trip/approve`, `POST /api/reset`, `POST /api/parse`.
+**API:** `GET /api/state`, `GET /api/events` (SSE), `POST /api/stops`, `PATCH /api/stops/:id`, `POST /api/entries`, `PATCH|DELETE /api/entries/:id`, `POST /api/audio`, `POST /api/trip/settle`, `POST /api/trip/approve`, `POST /api/requests`, `POST /api/requests/:id/approve|decline`, `POST /api/reset`, `POST /api/parse`.
 
 ## Tests
 

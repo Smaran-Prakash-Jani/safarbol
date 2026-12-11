@@ -19,7 +19,7 @@
   </header>
 
   <section class="kpis">
-    <div class="kpi"><small>Advance</small><b id="k-advance">₹0</b></div>
+    <div class="kpi"><small>Advance</small><b id="k-advance">₹0</b><small id="k-advance-note"></small></div>
     <div class="kpi"><small>Spent</small><b id="k-spent">₹0</b></div>
     <div class="kpi left"><small>Advance left</small><b id="k-left">₹0</b></div>
     <div class="kpi"><small>Stops answered</small><b id="k-stops">0</b></div>
@@ -35,6 +35,7 @@
     </section>
 
     <aside class="side">
+      <section class="card" id="req-card"><h2>Money requests <span id="req-count"></span></h2><ul id="requests"></ul></section>
       <section class="card">
         <h2>Ask by voice</h2>
         <div class="ask">
@@ -46,9 +47,11 @@
           <button data-q="sabse bada kharcha kaunsa?">Sabse bada?</button>
           <button data-q="MH-04 ka aaj ka kharcha?">Aaj ka kharcha?</button>
           <button data-q="koi gadbad?">Flags?</button>
+          <button data-q="diesel kitna gaya?">Diesel?</button>
         </div>
       </section>
       <section class="card"><h2>Flags <span id="flags-count"></span></h2><ul id="flags"></ul></section>
+      <section class="card"><h2>Diesel check</h2><div id="diesel"></div></section>
       <section class="card" id="settle-card"><h2>Settlement</h2><div id="settle"></div></section>
       <section class="card"><h2>By category</h2><ul id="cats"></ul></section>
     </aside>

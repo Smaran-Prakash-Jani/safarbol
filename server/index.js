@@ -34,14 +34,31 @@ db.exec(`
     id INTEGER PRIMARY KEY, client_id TEXT UNIQUE, trip_id INTEGER, stop_id INTEGER, category TEXT,
     amount INTEGER, payment TEXT, note TEXT, place TEXT, lat REAL, lng REAL, audio_path TEXT,
     transcript TEXT, status TEXT DEFAULT 'saved', created_at TEXT, updated_at TEXT);
+  CREATE TABLE IF NOT EXISTS requests (
+    id INTEGER PRIMARY KEY, trip_id INTEGER, amount INTEGER NOT NULL, transcript TEXT, place TEXT, audio_path TEXT,
+    status TEXT DEFAULT 'pending', created_at TEXT, decided_at TEXT);
 `);
+
+// Trip settings added for the finale build. Older databases get the columns (and the demo trip its values).
+const DEMO_TRIP = { route_km: 560, kmpl: 4, diesel_price: 98, driver_upi: 'ramesh@example', topup: 0 };
+{
+  const have = db.prepare('PRAGMA table_info(trips)').all().map((c) => c.name);
+  const add = { route_km: 'INTEGER', kmpl: 'REAL', diesel_price: 'REAL', driver_upi: 'TEXT', topup: 'INTEGER DEFAULT 0' };
+  for (const [col, type] of Object.entries(add)) {
+    if (have.includes(col)) continue;
+    db.exec(`ALTER TABLE trips ADD COLUMN ${col} ${type}`);
+    db.prepare(`UPDATE trips SET ${col} = ? WHERE id = 1`).run(DEMO_TRIP[col]);
+  }
+}
 
 const now = () => new Date().toISOString();
 
 function seed() {
-  db.exec('DELETE FROM entries; DELETE FROM stops; DELETE FROM trips;');
-  db.prepare(`INSERT INTO trips (id, owner, truck, driver, origin, destination, advance, fastag, status, created_at)
-    VALUES (1, 'Gupta Roadways', 'MH-04-AB-1234', 'Ramesh', 'Bhiwandi', 'Indore', 15000, 1, 'running', ?)`).run(now());
+  db.exec('DELETE FROM entries; DELETE FROM stops; DELETE FROM requests; DELETE FROM trips;');
+  const d = DEMO_TRIP;
+  db.prepare(`INSERT INTO trips (id, owner, truck, driver, origin, destination, advance, fastag, status, created_at, route_km, kmpl, diesel_price, driver_upi, topup)
+    VALUES (1, 'Gupta Roadways', 'MH-04-AB-1234', 'Ramesh', 'Bhiwandi', 'Indore', 15000, 1, 'running', ?, ?, ?, ?, ?, 0)`)
+    .run(now(), d.route_km, d.kmpl, d.diesel_price, d.driver_upi);
   for (const f of fs.readdirSync(AUDIO)) fs.rmSync(path.join(AUDIO, f), { force: true });
 }
 if (!db.prepare('SELECT COUNT(*) AS n FROM trips').get().n) seed();
@@ -52,7 +69,8 @@ function state() {
   const t = trip();
   const stops = db.prepare('SELECT * FROM stops WHERE trip_id = ? ORDER BY id').all(t.id);
   const entries = db.prepare("SELECT * FROM entries WHERE trip_id = ? AND status != 'deleted' ORDER BY id").all(t.id);
-  return { mode: 'server', trip: t, stops, entries, flags: computeFlags(t, stops, entries, lex), summary: summarize(t, entries) };
+  const requests = db.prepare('SELECT * FROM requests WHERE trip_id = ? ORDER BY id').all(t.id);
+  return { mode: 'server', trip: t, stops, entries, requests, flags: computeFlags(t, stops, entries, lex), summary: summarize(t, entries) };
 }
 
 // ---------- live updates ----------
@@ -165,6 +183,28 @@ async function api(req, res, url) {
     const name = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}${ext}`;
     fs.writeFileSync(path.join(AUDIO, name), body);
     return send(res, 201, { audio_path: name });
+  }
+
+  // ---------- money requests: the driver asks by voice, the owner approves by voice ----------
+  if (m('POST', /^\/api\/requests$/)) {
+    const b = await readJson(req);
+    const amount = Math.round(Number(b.amount));
+    if (!(amount > 0 && amount <= 100000)) return send(res, 400, { error: 'amount must be between 1 and 1,00,000' });
+    const r = db.prepare('INSERT INTO requests (trip_id, amount, transcript, place, audio_path, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(trip().id, amount, clean(b.transcript), clean(b.place), clean(b.audio_path), now());
+    changed();
+    return send(res, 201, db.prepare('SELECT * FROM requests WHERE id = ?').get(r.lastInsertRowid));
+  }
+  if ((g = m('POST', /^\/api\/requests\/(\d+)\/(approve|decline)$/))) {
+    const r = db.prepare('SELECT * FROM requests WHERE id = ?').get(Number(g[1]));
+    if (!r) return send(res, 404, { error: 'request not found' });
+    if (r.status === 'pending') {
+      const status = g[2] === 'approve' ? 'approved' : 'declined';
+      db.prepare('UPDATE requests SET status = ?, decided_at = ? WHERE id = ?').run(status, now(), r.id);
+      if (status === 'approved') db.prepare('UPDATE trips SET topup = COALESCE(topup, 0) + ? WHERE id = ?').run(r.amount, r.trip_id);
+      changed();
+    }
+    return send(res, 200, state());
   }
 
   if (m('POST', /^\/api\/trip\/settle$/)) {

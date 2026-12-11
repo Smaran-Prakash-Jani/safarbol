@@ -5,8 +5,22 @@
 
 const DEV_DIGITS = { '०': '0', '१': '1', '२': '2', '३': '3', '४': '4', '५': '5', '६': '6', '७': '7', '८': '8', '९': '9' };
 
+// Kannada and Devanagari share one Unicode layout (both come from ISCII): every Kannada letter sits
+// 0x380 above its Devanagari twin (ಕ U+0C95 -> क U+0915, ಾ -> ा, ್ -> ्, ೮ -> ८).
+// Shifting Kannada into Devanagari lets the same lexicon, transliteration and fuzzy matching serve both.
+const KN_SHIFT = 0x0c80 - 0x0900;
+export const isKannada = (s) => /[\u0c80-\u0cff]/.test(String(s || ''));
+export function knToDev(text) {
+  return String(text || '').replace(/[\u0c80-\u0cff]/g, (c) => String.fromCharCode(c.charCodeAt(0) - KN_SHIFT));
+}
+/** Kannada text a Hindi voice can read aloud (laptops have no Kannada voice; Android phones do). */
+export function knForHindiVoice(text) {
+  const map = { 'ऎ': 'ए', 'ॆ': 'े', 'ऒ': 'ओ', 'ॊ': 'ो', 'ळ': 'ल', 'ऱ': 'र', 'ऴ': 'ल' };
+  return knToDev(text).replace(/[ऎॆऒॊळऱऴ]/g, (c) => map[c]);
+}
+
 export function normalize(text) {
-  let t = String(text || '').toLowerCase();
+  let t = knToDev(String(text || '')).toLowerCase();
   t = t.replace(/[०-९]/g, (d) => DEV_DIGITS[d]);
   t = t.replace(/़/g, ''); // nukta: ज़ -> ज, ड़ -> ड
   t = t.replace(/(\d),(?=\d)/g, '$1'); // 1,500 -> 1500
@@ -23,10 +37,11 @@ const CONS = {
   'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh', 'ङ': 'n', 'च': 'ch', 'छ': 'chh', 'ज': 'j', 'झ': 'jh', 'ञ': 'n',
   'ट': 't', 'ठ': 'th', 'ड': 'd', 'ढ': 'dh', 'ण': 'n', 'त': 't', 'थ': 'th', 'द': 'd', 'ध': 'dh', 'न': 'n',
   'प': 'p', 'फ': 'ph', 'ब': 'b', 'भ': 'bh', 'म': 'm', 'य': 'y', 'र': 'r', 'ल': 'l', 'व': 'v',
-  'श': 'sh', 'ष': 'sh', 'स': 's', 'ह': 'h',
+  'श': 'sh', 'ष': 'sh', 'स': 's', 'ह': 'h', 'ळ': 'l', 'ऱ': 'r', 'ऴ': 'l',
 };
-const VOWELS = { 'अ': 'a', 'आ': 'a', 'इ': 'i', 'ई': 'i', 'उ': 'u', 'ऊ': 'u', 'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au', 'ऋ': 'ri', 'ऑ': 'o' };
-const MATRAS = { 'ा': 'a', 'ि': 'i', 'ी': 'i', 'ु': 'u', 'ू': 'u', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au', 'ृ': 'ri', 'ॉ': 'o', 'ॅ': 'e' };
+// ऎ ऒ ॆ ॊ are the short e/o that Kannada has and Hindi does not
+const VOWELS = { 'अ': 'a', 'आ': 'a', 'इ': 'i', 'ई': 'i', 'उ': 'u', 'ऊ': 'u', 'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au', 'ऋ': 'ri', 'ऑ': 'o', 'ऎ': 'e', 'ऒ': 'o' };
+const MATRAS = { 'ा': 'a', 'ि': 'i', 'ी': 'i', 'ु': 'u', 'ू': 'u', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au', 'ृ': 'ri', 'ॉ': 'o', 'ॅ': 'e', 'ॆ': 'e', 'ॊ': 'o' };
 
 export function transliterate(word) {
   const chars = [...String(word).replace(/़/g, '')];
@@ -71,7 +86,13 @@ export function editDistance(a, b, max = 2) {
 
 const STOPWORDS = new Set(('haan han ji di diya diye de do ka ki ke ko me mein main pe par se hua hui hue gaya gayi liya laga lage aur or and the tha thi hai hain ' +
   'wala wale wali abhi bhi toh to ne ye yeh wo woh is us pr mera mere meri hum humne maine kiya kiye karo kar diye mil ' +
-  'का की के को में मैं पे पर से हुआ हुई हुए गया गई लिया लगा लगे और है हैं था थी थे दिया दिए दी ने ये यह वो वह भी तो अभी किया करो कर').split(' '));
+  'का की के को में मैं पे पर से हुआ हुई हुए गया गई लिया लगा लगे और है हैं था थी थे दिया दिए दी ने ये यह वो वह भी तो अभी किया करो कर ' +
+  // Kannada: "I gave", "it happened", "and", "there", "today", "for"...
+  'kotte kottide kottidini kottiddini aaytu aytu matte mattu ide aagide anta alli ivattu naanu nanu haakisde haakside ' +
+  'ಕೊಟ್ಟೆ ಕೊಟ್ಟಿದೆ ಕೊಟ್ಟಿದೀನಿ ಕೊಟ್ಟಿದ್ದೀನಿ ಆಯ್ತು ಮತ್ತೆ ಮತ್ತು ಇದೆ ಆಗಿದೆ ಅಂತ ಅಲ್ಲಿ ಇವತ್ತು ನಾನು ಹಾಕಿಸಿದೆ ಹಾಕ್ಸಿದೆ').split(' ').map((w) => normalize(w)));
+
+// Kannada glues case endings onto nouns: hamali-ge (for hamali), kanta-kke, ooTa-kke, diesel-ge.
+const KN_SUFFIXES = ['akke', 'kke', 'ige', 'ge', 'ke', 'nalli', 'alli', 'inda'];
 
 const indexCache = new WeakMap();
 
@@ -93,9 +114,11 @@ export function buildIndex(lex) {
   const controls = {};
   for (const [k, list] of Object.entries(lex.controls)) controls[k] = list.map(normalize);
   const n = lex.numbers;
-  const numWords = new Set([...Object.keys(n.units), ...Object.keys(n.ambiguousUnits), ...Object.keys(n.multipliers),
-    ...Object.keys(n.fractions), ...Object.keys(n.prefixes), 'k']);
-  const idx = { word2cat, latinWords, phrases, controls, numWords, fillers: new Set(lex.fillers.map(normalize)),
+  const nk = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [normalize(k), v]));
+  const N = { units: nk(n.units), ambiguousUnits: nk(n.ambiguousUnits), multipliers: nk(n.multipliers), fractions: nk(n.fractions), prefixes: nk(n.prefixes) };
+  const numWords = new Set([...Object.keys(N.units), ...Object.keys(N.ambiguousUnits), ...Object.keys(N.multipliers),
+    ...Object.keys(N.fractions), ...Object.keys(N.prefixes), 'k']);
+  const idx = { word2cat, latinWords, phrases, controls, numWords, N, fillers: new Set(lex.fillers.map(normalize)),
     wake: lex.wakeWords.map(normalize).sort((a, b) => b.length - a.length) };
   indexCache.set(lex, idx);
   return idx;
@@ -107,8 +130,7 @@ function hasPhrase(padded, list) {
 
 // ---------- numbers ----------
 
-function numberAt(tokens, i, lex) {
-  const N = lex.numbers;
+function numberAt(tokens, i, N) {
   const mult = (t) => N.multipliers[t] ?? (t === 'k' ? 1000 : undefined);
   const isNumTok = (t) => t != null && (/^\d+(\.\d+)?$/.test(t) || N.units[t] != null || N.fractions[t] != null ||
     mult(t) != null || (N.ambiguousUnits[t] != null));
@@ -167,7 +189,7 @@ export function parseUtterance(text, lex) {
   for (let i = 0; i < tokens.length;) {
     const t = tokens[i];
     if (idx.fillers.has(t)) { i++; continue; }
-    const num = numberAt(tokens, i, lex);
+    const num = numberAt(tokens, i, idx.N);
     if (num) { seq.push({ t: 'num', v: num.value }); i += num.len; continue; }
     const cat = wakeTokens.has(t) ? null : categoryOf(t, idx, controlWords);
     if (cat) {
@@ -190,10 +212,11 @@ export function parseUtterance(text, lex) {
   for (const it of items) {
     if (it.category === 'toll') it.payment = has.cash ? 'cash' : has.fastag ? 'fastag' : null;
   }
-  // "pichhli entry hatao" is a command, not a check-post expense
-  const command = has.delete || has.remaining || has.endTrip || has.biggest || has.flags || (has.today && !items.some((x) => x.amount != null));
+  // "pichhli entry hatao" is a command, not a check-post expense; "owner se 3000 maango" asks for money
+  const command = has.request || has.delete || has.remaining || has.endTrip || has.biggest || has.flags || (has.today && !items.some((x) => x.amount != null));
+  const nums = seq.filter((x) => x.t === 'num').map((x) => x.v);
   return {
-    text: String(text || '').trim(), norm, items: command ? [] : items, bare: command ? [] : bare, unknown, has, wake, afterWake,
+    text: String(text || '').trim(), norm, items: command ? [] : items, bare: command ? [] : bare, nums, unknown, has, wake, afterWake,
   };
 }
 
@@ -202,6 +225,12 @@ function categoryOf(t, idx, controlWords) {
   const lat = isDev(t) ? transliterate(t) : t;
   if (idx.word2cat.has(lat)) return idx.word2cat.get(lat);
   if (lat.length < 4 || controlWords.has(t) || STOPWORDS.has(t) || idx.numWords.has(t)) return null;
+  for (const suf of KN_SUFFIXES) {
+    if (lat.length - suf.length >= 3 && lat.endsWith(suf)) {
+      const base = lat.slice(0, -suf.length);
+      if (idx.word2cat.has(base)) return idx.word2cat.get(base);
+    }
+  }
   let best = null;
   for (const [w, cat] of idx.latinWords) {
     const d = editDistance(lat, w, 1);
@@ -261,6 +290,9 @@ export function activeEntries(entries) {
   return entries.filter((e) => e.status !== 'deleted');
 }
 
+/** The advance the driver holds: the starting advance plus every top-up the owner approved by voice. */
+export const advanceOf = (trip) => (trip.advance || 0) + (trip.topup || 0);
+
 export function summarize(trip, entries) {
   const act = activeEntries(entries);
   const byCategory = {};
@@ -270,7 +302,28 @@ export function summarize(trip, entries) {
     spent += e.amount;
     byCategory[e.category] = (byCategory[e.category] || 0) + e.amount;
   }
-  return { spent, balance: trip.advance - spent, byCategory, count: act.length };
+  const advance = advanceOf(trip);
+  return { spent, advance, balance: advance - spent, byCategory, count: act.length };
+}
+
+/**
+ * How much diesel this trip should need: route km / the truck's km per litre x the diesel price.
+ * The owner sets km/l per truck; the price is the pump price on the route.
+ */
+export function dieselCheck(trip, entries, lex) {
+  const L = lex.limits;
+  const km = Number(trip.route_km) || 0;
+  if (!km) return null;
+  const kmpl = Number(trip.kmpl) || L.kmpl;
+  const price = Number(trip.diesel_price) || L.dieselPrice;
+  const litres = Math.round(km / kmpl);
+  const expected = Math.round((litres * price) / 10) * 10;
+  const rows = activeEntries(entries).filter((e) => e.category === 'diesel' && e.amount);
+  const claimed = rows.reduce((s, e) => s + e.amount, 0);
+  const over = claimed - Math.round(expected * (1 + L.dieselTolerance));
+  return { km, kmpl, price, litres, expected, claimed, litresClaimed: Math.round(claimed / price),
+    kmCovered: Math.round((claimed / price) * kmpl), pct: expected ? Math.round((claimed / expected) * 100) : 0,
+    over: over > 0 ? claimed - expected : 0, lastId: rows.length ? rows[rows.length - 1].id : null };
 }
 
 export function computeFlags(trip, stops, entries, lex) {
@@ -278,10 +331,25 @@ export function computeFlags(trip, stops, entries, lex) {
   const act = activeEntries(entries);
   const L = lex.limits;
   const label = (c) => lex.categories[c]?.label || c;
+  // Since 15 Nov 2025 a toll paid in cash costs 2x the FASTag fee (UPI 1.25x). A cash toll on a FASTag
+  // truck is either a failed tag or a story, and half of it is money lost either way.
   for (const e of act) {
-    if (e.category === 'toll' && e.payment === 'cash' && trip.fastag) {
-      flags.push({ type: 'cash_toll', entry_id: e.id, text: `Cash toll ${rupees(e.amount)}${e.place ? ' at ' + e.place : ''}, but FASTag is active` });
+    if (e.category !== 'toll' || !e.amount || e.payment !== 'cash') continue;
+    const plaza = (lex.tollPlazas || {})[e.place];
+    const at = e.place ? ' at ' + e.place : '';
+    if (plaza && e.amount > plaza.fastag * 2) {
+      flags.push({ type: 'toll_over', entry_id: e.id, extra: e.amount - plaza.fastag * 2,
+        text: `Toll ${rupees(e.amount)} cash${at}: the cash fee there is ${rupees(plaza.fastag * 2)} (FASTag ${rupees(plaza.fastag)} x 2)` });
+    } else if (trip.fastag) {
+      const fee = plaza ? plaza.fastag : Math.round(e.amount / 2);
+      flags.push({ type: 'cash_toll', entry_id: e.id, extra: e.amount - fee,
+        text: `Cash toll ${rupees(e.amount)}${at}, but the truck has FASTag: FASTag fee ${rupees(fee)}, so ${rupees(e.amount - fee)} lost to cash` });
     }
+  }
+  const dc = dieselCheck(trip, entries, lex);
+  if (dc && dc.over) {
+    flags.push({ type: 'diesel_high', entry_id: dc.lastId, extra: dc.over,
+      text: `Diesel ${rupees(dc.claimed)} is more than this trip needs: ${dc.km} km at ${dc.kmpl} km/l is about ${dc.litres} l, ${rupees(dc.expected)} at ₹${dc.price}/l. ${rupees(dc.over)} over` });
   }
   const hamaliByStop = {};
   for (const e of act) if (e.category === 'hamali' && e.amount) {
@@ -314,8 +382,32 @@ export function computeFlags(trip, stops, entries, lex) {
 }
 
 export function settlement(trip, entries) {
-  const { spent } = summarize(trip, entries);
-  return { spent, advance: trip.advance, toReturn: trip.advance - spent };
+  const { spent, advance } = summarize(trip, entries);
+  return { spent, advance, topup: trip.topup || 0, toReturn: advance - spent };
+}
+
+/** The owner's end-of-trip summary, ready to paste into WhatsApp. */
+export function tripSummaryText(state, lex) {
+  const { trip, entries } = state;
+  const flags = state.flags || [];
+  const sum = summarize(trip, entries);
+  const s = settlement(trip, entries);
+  const cats = Object.entries(sum.byCategory).sort((a, b) => b[1] - a[1])
+    .map(([c, v]) => `• ${lex.categories[c]?.label || c}: ${rupees(v)}`).join('\n');
+  const lost = flags.reduce((t, f) => t + (f.extra || 0), 0);
+  return [
+    `*SafarBol trip summary*`,
+    `${trip.truck} · ${trip.origin} → ${trip.destination} · Driver ${trip.driver}`,
+    ``,
+    `Spent ${rupees(s.spent)} in ${sum.count} entries:`,
+    cats || '• No expenses',
+    ``,
+    `Advance ${rupees(trip.advance)}${s.topup ? ` + top-up ${rupees(s.topup)}` : ''}`,
+    s.toReturn >= 0 ? `Driver returns ${rupees(s.toReturn)}` : `Owner pays driver ${rupees(-s.toReturn)}`,
+    flags.length ? `\n⚠ ${flags.length} flag${flags.length > 1 ? 's' : ''}${lost ? ` (${rupees(lost)} at stake)` : ''}:\n${flags.map((f) => '• ' + f.text).join('\n')}` : `\n✓ No flags`,
+    trip.driver_confirmed_at ? `\nDriver confirmed by voice at ${clock(trip.driver_confirmed_at)}.` : '',
+    `Every entry has the driver's voice clip as its receipt.`,
+  ].filter((x) => x !== '').join('\n');
 }
 
 export function clock(iso) {
@@ -329,7 +421,7 @@ export function clock(iso) {
 const COUNT_LAT = ['', 'Ek cheez likhi', 'Do cheezein likhi', 'Teen cheezein likhi', 'Chaar cheezein likhi', 'Paanch cheezein likhi', 'Chhe cheezein likhi', 'Saat cheezein likhi', 'Aath cheezein likhi', 'Nau cheezein likhi', 'Das cheezein likhi'];
 const COUNT_DEV = ['', 'एक चीज़ लिखी', 'दो चीज़ें लिखीं', 'तीन चीज़ें लिखीं', 'चार चीज़ें लिखीं', 'पांच चीज़ें लिखीं', 'छह चीज़ें लिखीं', 'सात चीज़ें लिखीं', 'आठ चीज़ें लिखीं', 'नौ चीज़ें लिखीं', 'दस चीज़ें लिखीं'];
 
-export const PHRASES = {
+export const PHRASES_HI = {
   stopAsk: { text: 'Abhi ruke the. Kuch kharcha hua?', speech: 'अभी रुके थे। कुछ खर्चा हुआ?' },
   tollAsk: { text: 'Toll FASTag se gaya ya cash?', speech: 'टोल फास्टैग से गया या कैश?' },
   pumpAsk: { text: 'Diesel kitna dalwaya?', speech: 'डीज़ल कितना डलवाया?' },
@@ -347,61 +439,112 @@ export const PHRASES = {
   offline: { text: 'Network nahi hai, awaaz save kar li.', speech: 'नेटवर्क नहीं है, आवाज़ सेव कर ली।' },
   sentToOwner: { text: 'Theek hai. Owner ko bhej diya.', speech: 'ठीक है। ओनर को भेज दिया।' },
   notUnderstood: { text: 'Samajh nahi aaya. Phir se boliye.', speech: 'समझ नहीं आया। फिर से बोलिए।' },
+  askRequest: { text: 'Kitne paise chahiye?', speech: 'कितने पैसे चाहिए?' },
+  requestFailed: { text: 'Network nahi hai. Thodi der mein phir boliye.', speech: 'नेटवर्क नहीं है। थोड़ी देर में फिर बोलिए।' },
+  requestDeclined: { text: 'Owner ne abhi paise nahi bheje. Unse baat kar lijiye.', speech: 'ओनर ने अभी पैसे नहीं भेजे। उनसे बात कर लीजिए।' },
+};
+export const PHRASES = PHRASES_HI;
+
+// Kannada: text is what the screen shows (Latin, the way drivers type on WhatsApp), speech is Kannada script.
+export const PHRASES_KN = {
+  stopAsk: { text: 'Eega nillisidri. Enaadru kharchu aaytaa?', speech: 'ಈಗ ನಿಲ್ಲಿಸಿದ್ರಿ. ಏನಾದ್ರೂ ಖರ್ಚು ಆಯ್ತಾ?' },
+  tollAsk: { text: 'Toll FASTag-inda hoytaa, illa cash kottraa?', speech: 'ಟೋಲ್ ಫಾಸ್ಟ್ಯಾಗ್‌ನಿಂದ ಹೋಯ್ತಾ, ಇಲ್ಲ ಕ್ಯಾಶ್ ಕೊಟ್ರಾ?' },
+  pumpAsk: { text: 'Diesel eshtu haakisidri?', speech: 'ಡೀಸೆಲ್ ಎಷ್ಟು ಹಾಕಿಸಿದ್ರಿ?' },
+  wakeAsk: { text: 'Heli. Enu kharchu aaytu?', speech: 'ಹೇಳಿ. ಏನು ಖರ್ಚು ಆಯ್ತು?' },
+  again: { text: 'Enaadru kharchu aagittaa? Heli.', speech: 'ಏನಾದ್ರೂ ಖರ್ಚು ಆಗಿತ್ತಾ? ಹೇಳಿ.' },
+  ok: { text: 'Sari.', speech: 'ಸರಿ.' },
+  fastagOk: { text: 'Sari, FASTag-inda hoytu.', speech: 'ಸರಿ, ಫಾಸ್ಟ್ಯಾಗ್‌ನಿಂದ ಹೋಯ್ತು.' },
+  onlyAmount: { text: 'Eshtu anta maatra heli.', speech: 'ಎಷ್ಟು ಅಂತ ಮಾತ್ರ ಹೇಳಿ.' },
+  voiceNote: { text: 'Artha aaglilla. Dhwani ulisiddini, owner keltaare.', speech: 'ಅರ್ಥ ಆಗ್ಲಿಲ್ಲ. ಧ್ವನಿ ಉಳಿಸಿದ್ದೀನಿ, ಓನರ್ ಕೇಳ್ತಾರೆ.' },
+  whatToChange: { text: 'Enu badalaayisabeku?', speech: 'ಏನು ಬದಲಾಯಿಸಬೇಕು?' },
+  notChanged: { text: 'Enoo badalaagilla.', speech: 'ಏನೂ ಬದಲಾಗಿಲ್ಲ.' },
+  deleted: { text: 'Tegedu haakide.', speech: 'ತೆಗೆದು ಹಾಕಿದೆ.' },
+  kept: { text: 'Sari, haage ittiddini.', speech: 'ಸರಿ, ಹಾಗೇ ಇಟ್ಟಿದ್ದೀನಿ.' },
+  nothingToDelete: { text: 'Yaava entry-noo illa.', speech: 'ಯಾವ ಎಂಟ್ರಿನೂ ಇಲ್ಲ.' },
+  offline: { text: 'Network illa, dhwani ulisiddini.', speech: 'ನೆಟ್‌ವರ್ಕ್ ಇಲ್ಲ, ಧ್ವನಿ ಉಳಿಸಿದ್ದೀನಿ.' },
+  sentToOwner: { text: 'Sari. Owner-ge kaliside.', speech: 'ಸರಿ. ಓನರ್‌ಗೆ ಕಳಿಸಿದೆ.' },
+  notUnderstood: { text: 'Artha aaglilla. Matte heli.', speech: 'ಅರ್ಥ ಆಗ್ಲಿಲ್ಲ. ಮತ್ತೆ ಹೇಳಿ.' },
+  askRequest: { text: 'Eshtu duddu beku?', speech: 'ಎಷ್ಟು ದುಡ್ಡು ಬೇಕು?' },
+  requestFailed: { text: 'Network illa. Swalpa hottu bittu matte heli.', speech: 'ನೆಟ್‌ವರ್ಕ್ ಇಲ್ಲ. ಸ್ವಲ್ಪ ಹೊತ್ತು ಬಿಟ್ಟು ಮತ್ತೆ ಹೇಳಿ.' },
+  requestDeclined: { text: 'Owner eega duddu kalisilla. Avara jothe maatadi.', speech: 'ಓನರ್ ಈಗ ದುಡ್ಡು ಕಳಿಸಿಲ್ಲ. ಅವರ ಜೊತೆ ಮಾತಾಡಿ.' },
 };
 
-const catHi = (c, lex) => lex.categories[c]?.hi || c;
-const catLat = (c, lex) => lex.categories[c]?.label || c;
+export const LANGS = { hi: { rec: 'hi-IN', tts: 'hi-IN', name: 'हिंदी' }, kn: { rec: 'kn-IN', tts: 'kn-IN', name: 'ಕನ್ನಡ' } };
+export const phrasesFor = (lang) => (lang === 'kn' ? PHRASES_KN : PHRASES_HI);
 
-function itemWords(items, lex) {
+const catHi = (c, lex) => lex.categories[c]?.hi || c;
+const catKn = (c, lex) => lex.categories[c]?.kn || catHi(c, lex);
+const catLat = (c, lex) => lex.categories[c]?.label || c;
+const kn = (lang) => lang === 'kn';
+
+function itemWords(items, lex, lang) {
   return {
     text: items.map((i) => `${catLat(i.category, lex).toLowerCase()} ${fmt(i.amount)}${i.payment === 'cash' ? ' cash' : ''}`).join(', '),
-    speech: items.map((i) => `${catHi(i.category, lex)} ${fmt(i.amount)}${i.payment === 'cash' ? ' कैश' : ''}`).join(', '),
+    speech: items.map((i) => `${kn(lang) ? catKn(i.category, lex) : catHi(i.category, lex)} ${fmt(i.amount)}${i.payment === 'cash' ? (kn(lang) ? ' ಕ್ಯಾಶ್' : ' कैश') : ''}`).join(', '),
   };
 }
 
-export function phraseSaved(items, lex, more = true) {
-  const w = itemWords(items, lex);
+export function phraseSaved(items, lex, more = true, lang = 'hi') {
+  const w = itemWords(items, lex, lang);
+  if (kn(lang)) return { text: `Baredukonde: ${w.text}.${more ? ' Innenaadru?' : ''}`, speech: `ಬರೆದುಕೊಂಡೆ: ${w.speech}.${more ? ' ಇನ್ನೇನಾದ್ರೂ?' : ''}` };
   return {
     text: `Likh liya: ${w.text}.${more ? ' Aur kuch?' : ''}`,
     speech: `लिख लिया: ${w.speech}।${more ? ' और कुछ?' : ''}`,
   };
 }
 
-export function phraseSummary(count, balance) {
+export function phraseSummary(count, balance, lang = 'hi') {
+  if (kn(lang)) return { text: `${count} kharchu barede. Advance-nalli ${fmt(balance)} ulidide.`, speech: `${count} ಖರ್ಚು ಬರೆದೆ. ಅಡ್ವಾನ್ಸ್‌ನಲ್ಲಿ ${fmt(balance)} ಉಳಿದಿದೆ.` };
   const lat = COUNT_LAT[count] || `${count} cheezein likhi`;
   const dev = COUNT_DEV[count] || `${count} चीज़ें लिखीं`;
   return { text: `${lat}. Advance mein ${fmt(balance)} bache.`, speech: `${dev}। एडवांस में ${fmt(balance)} बचे।` };
 }
 
-export function phraseAskAmount(category, lex) {
+export function phraseAskAmount(category, lex, lang = 'hi') {
+  if (kn(lang)) return { text: `${catLat(category, lex)}: eshtu kottri?`, speech: `${catKn(category, lex)}: ಎಷ್ಟು ಕೊಟ್ರಿ?` };
   return { text: `${catLat(category, lex)} ka kitna diya?`, speech: `${catHi(category, lex)} का कितना दिया?` };
 }
 
-export function phraseConfirmAmount(amount) {
+export function phraseConfirmAmount(amount, lang = 'hi') {
+  if (kn(lang)) return { text: `${fmt(amount)}? Pakka-na?`, speech: `${fmt(amount)}? ಪಕ್ಕಾ ನಾ?` };
   return { text: `${fmt(amount)}? Pakka?`, speech: `${fmt(amount)}? पक्का?` };
 }
 
-export function phraseChoose(options) {
+export function phraseChoose(options, lang = 'hi') {
+  if (kn(lang)) return { text: `${fmt(options[0])} athavaa ${fmt(options[1])}?`, speech: `${fmt(options[0])} ಅಥವಾ ${fmt(options[1])}?` };
   return { text: `${fmt(options[0])} ya ${fmt(options[1])}?`, speech: `${fmt(options[0])} या ${fmt(options[1])}?` };
 }
 
-export function phraseChanged(item, lex) {
+export function phraseChanged(item, lex, lang = 'hi') {
+  if (kn(lang)) return { text: `${catLat(item.category, lex)} ${fmt(item.amount)} maadide.`, speech: `${catKn(item.category, lex)} ${fmt(item.amount)} ಮಾಡಿದೆ.` };
   return { text: `${catLat(item.category, lex)} ${fmt(item.amount)} kar diya.`, speech: `${catHi(item.category, lex)} ${fmt(item.amount)} कर दिया।` };
 }
 
-export function phraseAskDelete(entry, lex) {
+export function phraseAskDelete(entry, lex, lang = 'hi') {
+  if (kn(lang)) return { text: `${catLat(entry.category, lex)} ${fmt(entry.amount)} tegedu haakalaa?`, speech: `${catKn(entry.category, lex)} ${fmt(entry.amount)} ತೆಗೆದು ಹಾಕಲಾ?` };
   return { text: `${catLat(entry.category, lex)} ${fmt(entry.amount)} hataun?`, speech: `${catHi(entry.category, lex)} ${fmt(entry.amount)} हटाऊं?` };
 }
 
-export function phraseBalance(balance) {
+export function phraseBalance(balance, lang = 'hi') {
+  if (kn(lang)) return { text: `Advance-nalli ${fmt(balance)} ulidide.`, speech: `ಅಡ್ವಾನ್ಸ್‌ನಲ್ಲಿ ${fmt(balance)} ಉಳಿದಿದೆ.` };
   return { text: `Advance mein ${fmt(balance)} bache.`, speech: `एडवांस में ${fmt(balance)} बचे।` };
 }
 
-export function phraseToday(spent) {
+export function phraseToday(spent, lang = 'hi') {
+  if (kn(lang)) return { text: `Ivattina kharchu ${fmt(spent)}.`, speech: `ಇವತ್ತಿನ ಖರ್ಚು ${fmt(spent)}.` };
   return { text: `Aaj ka kharcha ${fmt(spent)}.`, speech: `आज का खर्चा ${fmt(spent)}।` };
 }
 
-export function phraseSettlement(s) {
+export function phraseSettlement(s, lang = 'hi') {
+  if (kn(lang)) {
+    const tail = s.toReturn >= 0
+      ? { text: `${fmt(s.toReturn)} owner-ge vaapas.`, speech: `${fmt(s.toReturn)} ಓನರ್‌ಗೆ ವಾಪಸ್.` }
+      : { text: `Owner innoo ${fmt(-s.toReturn)} kodabeku.`, speech: `ಓನರ್ ಇನ್ನೂ ${fmt(-s.toReturn)} ಕೊಡಬೇಕು.` };
+    return {
+      text: `Ottu kharchu ${fmt(s.spent)}. Advance ${fmt(s.advance)}. ${tail.text} Sari-naa?`,
+      speech: `ಒಟ್ಟು ಖರ್ಚು ${fmt(s.spent)}. ಅಡ್ವಾನ್ಸ್ ${fmt(s.advance)}. ${tail.speech} ಸರಿನಾ?`,
+    };
+  }
   const tail = s.toReturn >= 0
     ? { text: `${fmt(s.toReturn)} owner ko wapas.`, speech: `${fmt(s.toReturn)} ओनर को वापस।` }
     : { text: `Owner ko ${fmt(-s.toReturn)} aur dene hain.`, speech: `ओनर को ${fmt(-s.toReturn)} और देने हैं।` };
@@ -409,6 +552,22 @@ export function phraseSettlement(s) {
     text: `Kul kharcha ${fmt(s.spent)}. Advance ${fmt(s.advance)}. ${tail.text} Sahi hai?`,
     speech: `कुल खर्चा ${fmt(s.spent)}। एडवांस ${fmt(s.advance)}। ${tail.speech} सही है?`,
   };
+}
+
+export function phraseRequestSent(amount, lang = 'hi') {
+  if (kn(lang)) return { text: `Owner-ge ${fmt(amount)} request kaliside. Okay aadre heltini.`, speech: `ಓನರ್‌ಗೆ ${fmt(amount)} ರಿಕ್ವೆಸ್ಟ್ ಕಳಿಸಿದೆ. ಓಕೆ ಆದ್ರೆ ಹೇಳ್ತೀನಿ.` };
+  return { text: `Owner ko ${fmt(amount)} ki maang bhej di. Manzoor hote hi bataunga.`, speech: `ओनर को ${fmt(amount)} की मांग भेज दी। मंज़ूर होते ही बताऊंगा।` };
+}
+
+export function phraseRequestApproved(amount, balance, lang = 'hi') {
+  if (kn(lang)) return { text: `Owner ${fmt(amount)} kalisidru. Advance-nalli ${fmt(balance)} ulidide.`, speech: `ಓನರ್ ${fmt(amount)} ಕಳಿಸಿದ್ರು. ಅಡ್ವಾನ್ಸ್‌ನಲ್ಲಿ ${fmt(balance)} ಉಳಿದಿದೆ.` };
+  return { text: `Owner ne ${fmt(amount)} bhej diye. Advance mein ${fmt(balance)} bache.`, speech: `ओनर ने ${fmt(amount)} भेज दिए। एडवांस में ${fmt(balance)} बचे।` };
+}
+
+/** A UPI payment link (NPCI deep-link format). Opens GPay / PhonePe / Paytm on a phone with the amount filled in. */
+export function upiLink({ vpa, name, amount, note }) {
+  const q = new URLSearchParams({ pa: vpa, pn: name || '', am: String(amount), cu: 'INR', tn: note || 'SafarBol' });
+  return `upi://pay?${q.toString().replace(/\+/g, '%20')}`;
 }
 
 // ---------- questions (owner, and the driver after the wake word) ----------
@@ -438,6 +597,11 @@ export function answerQuestion(question, state, lex) {
     const c = cats[0];
     const rows = act.filter((e) => e.category === c);
     const total = rows.reduce((s, e) => s + e.amount, 0);
+    const dc = c === 'diesel' ? dieselCheck(state.trip, state.entries, lex) : null;
+    if (dc) {
+      return out(`Diesel: ${rupees(total)} in ${rows.length} entr${rows.length === 1 ? 'y' : 'ies'}. This trip needs about ${rupees(dc.expected)} (${dc.km} km at ${dc.kmpl} km/l)${dc.over ? `: ${rupees(dc.over)} over` : ''}.`,
+        `डीज़ल पर ${fmt(total)} खर्च हुए। इस ट्रिप में लगभग ${fmt(dc.expected)} लगना चाहिए।${dc.over ? ` ${fmt(dc.over)} ज़्यादा है।` : ''}`, rows.map((e) => e.id));
+    }
     return out(`${catLat(c, lex)}: ${rupees(total)} in ${rows.length} entr${rows.length === 1 ? 'y' : 'ies'}.`,
       `${catHi(c, lex)} पर ${fmt(total)} खर्च हुए।`, rows.map((e) => e.id));
   }

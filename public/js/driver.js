@@ -3,8 +3,8 @@
 
 import {
   parseUtterance, bestOfAlternatives, resolveItems, isUnusual, summarize, settlement, fmt, rupees, clock,
-  PHRASES, phraseSaved, phraseSummary, phraseAskAmount, phraseConfirmAmount, phraseChoose, phraseChanged,
-  phraseAskDelete, phraseBalance, phraseToday, phraseSettlement,
+  phrasesFor, LANGS, phraseSaved, phraseSummary, phraseAskAmount, phraseConfirmAmount, phraseChoose, phraseChanged,
+  phraseAskDelete, phraseBalance, phraseToday, phraseSettlement, phraseRequestSent, phraseRequestApproved,
 } from './core.js';
 import { createStore, loadLexicon } from './store.js';
 import { speak, listen, openMic, recordClip, WakeListener, canListen, canSpeak } from './voice.js';
@@ -25,6 +25,33 @@ let abortListen = null;
 let tapReply = null; // resolves the current listen with a tapped suggestion (test aid for judges without a mic)
 let micOk = true;
 const ui = new BroadcastChannel('safarbol-ui');
+
+// ---------- language: Hindi (default) or Kannada; everything the driver hears and says follows it ----------
+let lang = (params.get('lang') || localStorage.getItem('safarbol:lang') || 'hi') === 'kn' ? 'kn' : 'hi';
+const PH = () => phrasesFor(lang);
+const NOTES = {
+  hi: {
+    noAnswer: 'Jawab nahi mila. Thodi der mein phir poochhenge.', tripDone: 'Trip khatam. Hisaab owner ko bhej diya.',
+    reached: 'Indore pahunch gaye. Boliye: "SafarBol, trip khatam"', noGps: 'GPS nahi mil raha. "SafarBol, likho" se bhi likh sakte hain.',
+    recording: 'Network nahi. Awaaz record ho rahi hai…', askMoney: 'Advance kam ho raha hai? Boliye: "SafarBol, owner se teen hazaar maango"',
+    waitOwner: 'Owner ke jawab ka intezaar…', reqWaiting: 'Owner se maang', reqOk: 'Owner ne bhej diye', reqNo: 'Owner ne mana kiya',
+  },
+  kn: {
+    noAnswer: 'Uttara sikkilla. Swalpa hottu bittu matte kelteeni.', tripDone: 'Trip mugitu. Lekka owner-ge kaliside.',
+    reached: 'Indore talupidvi. Heli: "SafarBol, trip mugitu"', noGps: 'GPS sikktilla. "SafarBol, bari" anta helabahudu.',
+    recording: 'Network illa. Dhwani record aagtide…', askMoney: 'Advance kammi aagtideya? Heli: "SafarBol, mooru saavira duddu beku"',
+    waitOwner: 'Owner uttarakke kaayuttiddeve…', reqWaiting: 'Owner-ge request', reqOk: 'Owner kalisidru', reqNo: 'Owner beda andru',
+  },
+};
+const NT = () => NOTES[lang];
+// What the demo banner suggests at each stop, in the driver's language
+const SUGGEST = {
+  hi: { godown: ['Haan, hamali 800, dharam kanta 150', 'Chai nashta dedh sau. Bas.'], toll: ['Cash 980'], pump: ['Aath hazaar'],
+    dhaba: ['Chai pachaas', 'Galat', 'Chai tees'], money: ['SafarBol, owner se teen hazaar maango'], end: ['SafarBol, trip khatam', 'Haan, sahi hai'], gps: ['SafarBol, likho'] },
+  kn: { godown: ['Haudu, hamali 800, kanta 150', 'Tea tindi 150. Saaku.'], toll: ['Cash 980'], pump: ['Entu saavira'],
+    dhaba: ['Tea aivattu', 'Tappu', 'Tea moovattu'], money: ['SafarBol, mooru saavira duddu beku'], end: ['SafarBol, trip mugitu', 'Haudu, sari'], gps: ['SafarBol, bari'] },
+};
+const SG = () => SUGGEST[lang];
 
 // ---------- places along the demo route (seed coordinates) ----------
 const POIS = [
@@ -83,14 +110,25 @@ class TripWatcher {
 const watcher = new TripWatcher(() => {});
 
 // ---------- screen ----------
-const STATUS = {
-  off: ['Trip shuru karein', 'Start the demo trip, or a real trip with GPS'],
-  idle: ['Chal rahe hain', 'Boliye "SafarBol, likho" kabhi bhi'],
-  speaking: ['SafarBol bol raha hai', ''],
-  listening: ['Sun raha hoon', 'Boliye…'],
-  saved: ['Likh liya', ''],
-  offline: ['Network nahi', 'Awaaz phone mein save hai. Network aate hi bhej denge.'],
+const STATUS_ALL = {
+  hi: {
+    off: ['Trip shuru karein', 'Start the demo trip, or a real trip with GPS'],
+    idle: ['Chal rahe hain', 'Boliye "SafarBol, likho" kabhi bhi'],
+    speaking: ['SafarBol bol raha hai', ''],
+    listening: ['Sun raha hoon', 'Boliye…'],
+    saved: ['Likh liya', ''],
+    offline: ['Network nahi', 'Awaaz phone mein save hai. Network aate hi bhej denge.'],
+  },
+  kn: {
+    off: ['Trip shuru maadi', 'Demo trip athava GPS trip shuru maadi'],
+    idle: ['Hogtidivi', '"SafarBol, bari" anta yaavaaga bekaadru heli'],
+    speaking: ['SafarBol maataadtide', ''],
+    listening: ['Kelstideeni', 'Heli…'],
+    saved: ['Baredukonde', ''],
+    offline: ['Network illa', 'Dhwani phone-nalli ide. Network bandaaga kalistivi.'],
+  },
 };
+let STATUS = STATUS_ALL[lang];
 let statusKey = 'off';
 let idleNote = null; // a hint that stays under "Chal rahe hain" until the next conversation
 function setStatus(key, sub) {
@@ -106,7 +144,21 @@ function showHeard(text) { $('#heard').textContent = text ? `“${text}”` : ''
 async function refresh() {
   st = await store.load();
   render();
+  checkRequests();
   return st;
+}
+
+// When the owner decides on a money request, tell the driver (after any conversation in progress).
+const pendingSeen = new Set();
+const announced = new Set();
+function checkRequests() {
+  for (const r of st.requests || []) {
+    if (r.status === 'pending') { pendingSeen.add(r.id); continue; }
+    if (!pendingSeen.has(r.id) || announced.has(r.id)) continue;
+    announced.add(r.id);
+    const bal = summarize(st.trip, st.entries).balance;
+    queueEvent({ type: 'announce', phrase: r.status === 'approved' ? phraseRequestApproved(r.amount, bal, lang) : PH().requestDeclined });
+  }
 }
 
 function render() {
@@ -122,6 +174,12 @@ function render() {
       <span class="amt">${e.amount != null ? rupees(e.amount) : 'voice note'}</span>
       <span class="meta">${e.status === 'pending' ? 'waiting for network' : clock(e.created_at)}${e.place ? ' · ' + esc(e.place) : ''}</span>
     </li>`).join('') : '<li class="empty">No entries yet</li>';
+  const req = [...(st.requests || [])].reverse()[0];
+  $('#req').hidden = !req;
+  if (req) {
+    $('#req').className = `req-line ${req.status}`;
+    $('#req').textContent = `${req.status === 'pending' ? NT().reqWaiting : req.status === 'approved' ? '✓ ' + NT().reqOk : NT().reqNo}: ${rupees(req.amount)}`;
+  }
   $('#net').hidden = !store.isOffline() && !st.pendingCount;
   $('#net').textContent = store.isOffline() ? `Network nahi · ${st.pendingCount || 0} waiting` : `Sending ${st.pendingCount} saved entr${st.pendingCount === 1 ? 'y' : 'ies'}…`;
   if (statusKey === 'idle') setStatus('idle');
@@ -146,7 +204,7 @@ function nextSuggestion() { suggestions.shift(); showSuggestion(); }
 async function say(phrase, opts) {
   setStatus('speaking', phrase.text);
   $('#said').textContent = phrase.text;
-  await speak(phrase.speech, opts);
+  await speak(phrase.speech, { lang: LANGS[lang].tts, ...opts });
 }
 
 async function hear({ silenceMs = 6000 } = {}) {
@@ -165,12 +223,12 @@ async function hear({ silenceMs = 6000 } = {}) {
   }
   if (!navigator.onLine) {
     // speech recognition needs the network: keep the driver's voice as a clip instead
-    $('#status-sub').textContent = 'Network nahi. Awaaz record ho rahi hai…';
+    $('#status-sub').textContent = NT().recording;
     const clip = await recordClip(6000);
     return { offlineClip: clip };
   }
   const tapped = new Promise((resolve) => { tapReply = (text) => resolve({ alternatives: [{ text, confidence: 1 }], audio: null, tapped: true }); });
-  const heard = listen({ silenceMs, onInterim: showHeard, onReady: (abort) => { abortListen = abort; } });
+  const heard = listen({ lang: LANGS[lang].rec, silenceMs, onInterim: showHeard, onReady: (abort) => { abortListen = abort; } });
   const r = await Promise.race([heard, tapped]);
   tapReply = null;
   if (r.tapped && abortListen) { abortListen(); await heard; }
@@ -192,7 +250,7 @@ async function converse(trig) {
     stopId = s?.id ?? null;
   }
   if (trig.suggest) setSuggestions(trig.suggest, trig.title);
-  const opening = trig.retry ? PHRASES.again : { toll: PHRASES.tollAsk, pump: PHRASES.pumpAsk, stop: PHRASES.stopAsk }[trig.type] || PHRASES.wakeAsk;
+  const opening = trig.retry ? PH().again : { toll: PH().tollAsk, pump: PH().pumpAsk, stop: PH().stopAsk }[trig.type] || PH().wakeAsk;
   let first = trig.first || null;
   if (!first) await say(opening);
 
@@ -208,7 +266,7 @@ async function converse(trig) {
       const h = await hear();
       if (h.offlineClip !== undefined) {
         await store.addEntries([entryFrom({ category: 'other', amount: null, note: 'Voice note recorded with no network' }, trig, stopId, '', 'voice_note')], h.offlineClip);
-        await say(PHRASES.offline);
+        await say(PH().offline);
         markAnswered();
         break;
       }
@@ -224,29 +282,30 @@ async function converse(trig) {
     turn++;
 
     if (p.has.correction && !p.items.length && !p.bare.length) { await correction(); break; }
+    if (p.has.request) { await requestMoney(p, audio); break; }
     if (p.has.endTrip) { await settle(); break; }
     if (p.has.delete) { await deleteLast(); break; }
     if (!p.items.length && !p.bare.length && (p.has.remaining || p.has.today)) { await answerDriver(p); break; }
 
     let items = resolveItems(p, ctxCat);
     if (!items.length) {
-      if (trig.type === 'toll' && p.has.fastag) { await say(PHRASES.fastagOk); markAnswered('fastag'); break; }
+      if (trig.type === 'toll' && p.has.fastag) { await say(PH().fastagOk); markAnswered('fastag'); break; }
       if (p.has.nothing || p.has.no || p.has.done) {
         if (saved.length) await summary(saved);
-        else { await say(PHRASES.ok); markAnswered('nothing'); }
+        else { await say(PH().ok); markAnswered('nothing'); }
         break;
       }
-      if (p.has.yes && !saved.length && turn === 1) { await say(PHRASES.wakeAsk); continue; }
+      if (p.has.yes && !saved.length && turn === 1) { await say(PH().wakeAsk); continue; }
       if (store.ai) items = await aiItems(p.text);
       if (!items.length) {
         fails++;
         if (fails >= 2) {
           await store.addEntries([entryFrom({ category: 'other', amount: null, note: 'Not understood, listen to the clip' }, trig, stopId, p.text, 'voice_note')], audio);
-          await say(PHRASES.voiceNote);
+          await say(PH().voiceNote);
           markAnswered();
           break;
         }
-        await say(PHRASES.onlyAmount);
+        await say(PH().onlyAmount);
         continue;
       }
     }
@@ -256,7 +315,7 @@ async function converse(trig) {
     items = items.filter((i) => i.amount != null);
     if (missing.length && !items.length) {
       await store.addEntries([entryFrom({ category: missing[0].category, amount: null, note: 'Amount not heard, listen to the clip' }, trig, stopId, p.text, 'voice_note')], audio);
-      await say(PHRASES.voiceNote);
+      await say(PH().voiceNote);
       markAnswered();
       break;
     }
@@ -273,21 +332,21 @@ async function converse(trig) {
     markAnswered();
     await refresh();
     setStatus('saved');
-    if (res.queued) await say(PHRASES.offline);
+    if (res.queued) await say(PH().offline);
     if (trig.type === 'toll' || trig.type === 'pump') {
       // a specific question gets one answer: confirm it with the balance and close
-      const done = phraseSaved(items, lex, false);
-      const bal = phraseBalance(summarize(st.trip, st.entries).balance);
+      const done = phraseSaved(items, lex, false, lang);
+      const bal = phraseBalance(summarize(st.trip, st.entries).balance, lang);
       await say({ text: `${done.text} ${bal.text}`, speech: `${done.speech} ${bal.speech}` });
       lastReadback.at = Date.now();
       break;
     }
     if (p.has.done) {
-      await say(phraseSaved(items, lex, false));
+      await say(phraseSaved(items, lex, false, lang));
       await summary(saved);
       break;
     }
-    await say(phraseSaved(items, lex, true));
+    await say(phraseSaved(items, lex, true, lang));
   }
 }
 
@@ -302,7 +361,7 @@ function entryFrom(item, trig, stopId, transcript, status = 'saved') {
 async function summary(saved) {
   const s = await refresh();
   const count = saved.filter((e) => e.amount != null).length;
-  await say(phraseSummary(count || saved.length, summarize(s.trip, s.entries).balance));
+  await say(phraseSummary(count || saved.length, summarize(s.trip, s.entries).balance, lang));
   lastReadback.at = Date.now(); // "galat" still works for 10 seconds after this read-back
 }
 
@@ -310,7 +369,7 @@ async function noAnswer(trig, stopId) {
   if (!trig.retry) {
     pendingRetries++;
     const delay = tripMode === 'demo' ? 15000 : 120000; // ask again after 2 minutes (15 s in the demo)
-    setStatus('idle', 'Jawab nahi mila. Thodi der mein phir poochhenge.');
+    setStatus('idle', NT().noAnswer);
     setTimeout(() => { pendingRetries--; queueEvent({ ...trig, retry: true, stopId, first: null }); }, delay);
   } else if (stopId != null) {
     await store.updateStop(stopId, { answered: 'not_answered' });
@@ -319,7 +378,7 @@ async function noAnswer(trig, stopId) {
 }
 
 async function askAmount(category) {
-  for (const phrase of [phraseAskAmount(category, lex), PHRASES.onlyAmount]) {
+  for (const phrase of [phraseAskAmount(category, lex, lang), PH().onlyAmount]) {
     await say(phrase);
     const h = await hear();
     if (!h.alternatives) return null;
@@ -330,18 +389,18 @@ async function askAmount(category) {
 }
 
 async function choose(options) {
-  await say(phraseChoose(options));
+  await say(phraseChoose(options, lang));
   const h = await hear();
   if (!h.alternatives) return options[0];
   const p = parseHeard(h).best;
   const said = amountsIn(p).find((a) => options.includes(a));
   if (said != null) return said;
-  if (/\b(dusra|doosra|second)\b|दूसरा/.test(p.norm)) return options[1];
+  if (/\b(dusra|doosra|second|eradaneyadu|eradanedu)\b|दूसरा|एरडने/.test(p.norm)) return options[1];
   return options[0];
 }
 
 async function confirmUnusual(item) {
-  await say(phraseConfirmAmount(item.amount));
+  await say(phraseConfirmAmount(item.amount, lang));
   const h = await hear();
   if (!h.alternatives) return; // silence keeps it; the owner still sees it
   const p = parseHeard(h).best;
@@ -355,10 +414,10 @@ async function confirmUnusual(item) {
 
 async function correction() {
   const targets = lastReadback.entries.filter((e) => typeof e.id === 'number');
-  if (!targets.length) { await say(PHRASES.notChanged); return; }
-  await say(PHRASES.whatToChange);
+  if (!targets.length) { await say(PH().notChanged); return; }
+  await say(PH().whatToChange);
   const h = await hear();
-  if (!h.alternatives) { await say(PHRASES.notChanged); return; }
+  if (!h.alternatives) { await say(PH().notChanged); return; }
   const p = parseHeard(h).best;
   const changes = [];
   for (const it of p.items.filter((i) => i.amount != null)) {
@@ -367,12 +426,12 @@ async function correction() {
     else if (targets.length === 1) changes.push([targets[0], { category: it.category, amount: it.amount }]);
   }
   if (!changes.length && p.bare.length) changes.push([targets[targets.length - 1], { amount: p.bare[0] }]);
-  if (!changes.length) { await say(PHRASES.notChanged); return; }
+  if (!changes.length) { await say(PH().notChanged); return; }
   for (const [e, patch] of changes) {
     patch.transcript = `${e.transcript ? e.transcript + ' → ' : ''}galat: ${p.text}`; // keep what was said both times
     await store.updateEntry(e.id, patch);
     Object.assign(e, patch);
-    await say(phraseChanged(e, lex));
+    await say(phraseChanged(e, lex, lang));
   }
   lastReadback.at = Date.now();
   await refresh();
@@ -381,36 +440,60 @@ async function correction() {
 async function deleteLast() {
   const s = await refresh();
   const last = [...s.entries].reverse().find((e) => typeof e.id === 'number' && e.amount != null);
-  if (!last) { await say(PHRASES.nothingToDelete); return; }
-  await say(phraseAskDelete(last, lex));
+  if (!last) { await say(PH().nothingToDelete); return; }
+  await say(phraseAskDelete(last, lex, lang));
   const h = await hear();
   const p = h.alternatives ? parseHeard(h).best : null;
-  if (p && p.has.yes && !p.has.no) { await store.deleteEntry(last.id); await refresh(); await say(PHRASES.deleted); }
-  else await say(PHRASES.kept);
+  if (p && p.has.yes && !p.has.no) { await store.deleteEntry(last.id); await refresh(); await say(PH().deleted); }
+  else await say(PH().kept);
 }
 
 async function answerDriver(p) {
   const s = await refresh();
   const sum = summarize(s.trip, s.entries);
-  if (p.has.remaining && !p.has.today) return say(phraseBalance(sum.balance));
+  if (p.has.remaining && !p.has.today) return say(phraseBalance(sum.balance, lang));
   const today = new Date().toDateString();
   const spentToday = s.entries.filter((e) => e.amount && new Date(e.created_at).toDateString() === today).reduce((a, e) => a + e.amount, 0);
-  return say(phraseToday(spentToday));
+  return say(phraseToday(spentToday, lang));
 }
 
 async function settle() {
   const s = await refresh();
-  await say(phraseSettlement(settlement(s.trip, s.entries)));
+  await say(phraseSettlement(settlement(s.trip, s.entries), lang));
   const h = await hear();
   const p = h.alternatives ? parseHeard(h).best : null;
   if (p && p.has.yes && !p.has.no) {
     await store.settle();
     await refresh();
-    await say(PHRASES.sentToOwner);
+    await say(PH().sentToOwner);
     setSuggestions([]);
-    idleNote = 'Trip khatam. Hisaab owner ko bhej diya.';
+    idleNote = NT().tripDone;
   } else {
-    await say(PHRASES.ok);
+    await say(PH().ok);
+  }
+}
+
+// "SafarBol, owner se 3000 maango": the request reaches the owner with the driver's voice; the owner approves by voice.
+async function requestMoney(p, audio) {
+  let amount = p.nums?.[0] ?? null;
+  if (amount == null) {
+    await say(PH().askRequest);
+    const h = await hear();
+    if (h.alternatives) {
+      const q = parseHeard(h).best;
+      amount = amountsIn(q)[0] ?? q.nums?.[0] ?? null;
+      audio = audio || h.audio;
+    }
+  }
+  if (amount == null) { await say(PH().notUnderstood); return; }
+  try {
+    const r = await store.addRequest({ amount, transcript: p.text, place: lastFix?.place || null }, audio);
+    if (r?.id != null) pendingSeen.add(r.id);
+    await refresh();
+    await say(phraseRequestSent(amount, lang));
+    idleNote = NT().waitOwner;
+  } catch {
+    await say(PH().requestFailed);
   }
 }
 
@@ -439,6 +522,7 @@ function queueEvent(e) { events.push(e); pump(); }
 function pump() {
   if (busy || !events.length) return;
   const e = events.shift();
+  if (e.type === 'announce') return exclusive(() => say(e.phrase));
   exclusive(() => converse(e));
 }
 async function untilIdle() {
@@ -457,6 +541,7 @@ function onWakePhrase(alternatives) {
   showHeard(p.text);
   nextSuggestion();
   const q = parseUtterance(p.afterWake, lex);
+  if (q.has.request) return exclusive(() => requestMoney(q, null));
   if (q.has.endTrip) return exclusive(settle);
   if (q.has.delete) return exclusive(deleteLast);
   if ((q.has.remaining || q.has.today) && !q.items.length && !q.bare.length) return exclusive(() => answerDriver(q));
@@ -507,7 +592,7 @@ async function prepare() {
   speak(' '); // unlock speech output on this tap
   keepAwake();
   setupEarphoneButton();
-  wake = wake || new WakeListener(onWakePhrase);
+  wake = wake || new WakeListener(onWakePhrase, LANGS[lang].rec);
   if (!micOk) wake.start = () => {};
   return true;
 }
@@ -542,38 +627,53 @@ async function runDemo() {
   const [godown, toll, pumpP, dhaba, indore] = POIS;
 
   // 1. Loading at the godown, stopped for 4 minutes, then the truck moves off: the app asks.
-  setSuggestions(['Haan, hamali 800, dharam kanta 150', 'Chai nashta dedh sau. Bas.'], 'Godown stop');
+  setSuggestions(SG().godown, 'Godown stop');
   step(at(godown), 0, 0); await sleep(600);
   step(at(godown), 0, 4 * 60000); await sleep(600);
-  pendingStop = { title: 'Godown stop', suggest: ['Haan, hamali 800, dharam kanta 150', 'Chai nashta dedh sau. Bas.'] };
+  pendingStop = { title: 'Godown stop', suggest: SG().godown };
   step(at(godown, 0.004, 0.004), 12, 30000);
   await untilIdle();
 
-  // 2. Toll plaza.
-  pendingStop = { title: 'Toll plaza', suggest: ['Cash 350'] };
+  // 2. Toll plaza. Ghoti: FASTag ₹490 for a truck, cash is double (₹980) since 15 Nov 2025.
+  pendingStop = { title: 'Toll plaza', suggest: SG().toll };
   await drive(godown, { lat: toll.lat - 0.001, lng: toll.lng - 0.001 }, 3000);
   await untilIdle();
 
   // 3. Fuel pump: stops for more than a minute.
-  pendingStop = { title: 'Fuel pump', suggest: ['Aath hazaar'] };
+  pendingStop = { title: 'Fuel pump', suggest: SG().pump };
   await drive(toll, pumpP, 3000);
   step(at(pumpP), 0, 20000); await sleep(500);
   step(at(pumpP), 0, 70000);
   await untilIdle();
 
   // 4. Dhaba: a 25-minute tea break, then moving again.
-  pendingStop = { title: 'Dhaba stop: try a correction', suggest: ['Chai pachaas', 'Galat', 'Chai tees'] };
+  pendingStop = { title: 'Dhaba stop: try a correction', suggest: SG().dhaba };
   await drive(pumpP, dhaba, 3000);
   step(at(dhaba), 0, 60000); await sleep(500);
   step(at(dhaba), 0, 25 * 60000); await sleep(500);
   step(at(dhaba, 0.004, 0.004), 12, 30000);
   await untilIdle();
 
-  // 5. Reached Indore.
+  // 5. Advance running low: the driver asks the owner for money by voice, the owner approves by voice.
   pendingStop = null;
+  const before = (st.requests || []).length;
+  setSuggestions(SG().money, 'Ask the owner for money');
+  setStatus('idle', NT().askMoney);
+  if (await waitFor(() => (st.requests || []).length > before, 40000)) {
+    await waitFor(() => (st.requests || []).slice(before).every((r) => r.status !== 'pending'), 60000);
+  }
+  await untilIdle();
+
+  // 6. Reached Indore.
   await drive(dhaba, indore, 3000);
-  setSuggestions(['SafarBol, trip khatam', 'Haan, sahi hai'], 'Reached Indore');
-  setStatus('idle', 'Indore pahunch gaye. Boliye: "SafarBol, trip khatam"');
+  setSuggestions(SG().end, 'Reached Indore');
+  setStatus('idle', NT().reached);
+}
+
+async function waitFor(fn, ms) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) { if (fn()) return true; await sleep(400); }
+  return false;
 }
 
 // The demo attaches its banner text to the next event the watcher raises.
@@ -591,10 +691,10 @@ async function runGps() {
   document.body.classList.add('trip-on');
   watcher.reset();
   setStatus('idle');
-  setSuggestions(['SafarBol, likho'], 'Real trip (GPS)');
+  setSuggestions(SG().gps, 'Real trip (GPS)');
   geoId = navigator.geolocation.watchPosition(
     (pos) => feed(pos.coords.latitude, pos.coords.longitude, pos.coords.speed, pos.timestamp),
-    () => setStatus('idle', 'GPS nahi mil raha. "SafarBol, likho" se bhi likh sakte hain.'),
+    () => setStatus('idle', NT().noGps),
     { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
   wake.start();
 }
@@ -610,6 +710,32 @@ function showMicHelp(kind) {
 }
 function alertBox(text) { $('#said').textContent = text; }
 
+// ---------- language switch ----------
+function applyLang() {
+  STATUS = STATUS_ALL[lang];
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-lang]').forEach((b) => b.classList.toggle('on', b.dataset.lang === lang));
+  document.querySelectorAll('[data-kn]').forEach((el) => {
+    el.dataset.hi ??= el.textContent;
+    el.textContent = lang === 'kn' ? el.dataset.kn : el.dataset.hi;
+  });
+  setStatus(statusKey);
+}
+function setLang(l) {
+  if (l === lang) return;
+  lang = l;
+  try { localStorage.setItem('safarbol:lang', lang); } catch { /* private mode */ }
+  applyLang();
+  if (wake) {
+    const was = wake.active;
+    wake.stop();
+    wake = new WakeListener(onWakePhrase, LANGS[lang].rec);
+    if (!micOk) wake.start = () => {};
+    if (was && !busy) wake.start();
+  }
+  if (tripMode === 'gps') setSuggestions(SG().gps, 'Real trip (GPS)');
+}
+
 // ---------- boot ----------
 async function boot() {
   lex = await loadLexicon();
@@ -617,6 +743,8 @@ async function boot() {
   store.subscribe(() => refresh());
   await refresh();
   setStatus('off');
+  applyLang();
+  document.querySelectorAll('[data-lang]').forEach((b) => (b.onclick = () => setLang(b.dataset.lang)));
   document.body.classList.toggle('local-mode', store.mode === 'local');
   $('#start-demo').onclick = () => { $('#start-demo').disabled = true; $('#start-gps').disabled = true; runDemo(); };
   $('#start-gps').onclick = () => { $('#start-demo').disabled = true; $('#start-gps').disabled = true; runGps(); };

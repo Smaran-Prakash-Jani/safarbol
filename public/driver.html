@@ -10,7 +10,7 @@
 </head>
 <body class="driver" data-state="off">
 <div class="wrap">
-  <header><span class="brand">Safar<b>Bol</b></span><span id="truck">…</span></header>
+  <header><span class="brand">Safar<b>Bol</b></span><span class="lang-pick" role="group" aria-label="Language"><button data-lang="hi">हिंदी</button><button data-lang="kn">ಕನ್ನಡ</button></span><span id="truck">…</span></header>
 
   <section class="status-card" aria-live="polite">
     <div class="mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
@@ -32,9 +32,10 @@
   </div>
 
   <div class="money">
-    <div><small>Advance bacha</small><b>₹<span id="balance">0</span></b></div>
-    <div class="spent"><small>Kharcha</small><b id="spent">₹0</b></div>
+    <div><small data-kn="Advance ulidide">Advance bacha</small><b>₹<span id="balance">0</span></b></div>
+    <div class="spent"><small data-kn="Kharchu">Kharcha</small><b id="spent">₹0</b></div>
   </div>
+  <div class="req-line" id="req" hidden></div>
 
   <div class="route" aria-hidden="true">
     <div class="line"></div>
