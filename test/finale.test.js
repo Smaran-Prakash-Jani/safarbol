@@ -180,3 +180,17 @@ test('server: money request, owner approval, top-up, and an old database upgrade
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Kannada joined hundreds and bare hundreds', () => {
+  const it = (t) => parseUtterance(t, lex).items.map((i) => [i.category, i.amount]);
+  // Shreeya's demo line: "noora aivattu" is how 150 is said, not 50
+  assert.deepEqual(it('ಹಮಾಲಿಗೆ ಎಂಟು ನೂರು, ಕಾಂಟಾಕ್ಕೆ ನೂರ ಐವತ್ತು'), [['hamali', 800], ['kanta', 150]]);
+  assert.deepEqual(it('kanta noora aivattu'), [['kanta', 150]]);
+  assert.deepEqual(it('ಕಾಂಟಾ ನೂರೈವತ್ತು'), [['kanta', 150]]);
+  assert.deepEqual(it('ಕಾಂಟಾ ಒಂದು ನೂರ ಐವತ್ತು'), [['kanta', 150]]);
+  assert.deepEqual(it('ಡೀಸೆಲ್ ಸಾವಿರದ ಐನೂರು'), [['diesel', 1500]]);
+  assert.deepEqual(it('chai sau'), [['khana', 100]]);
+  assert.deepEqual(it('kanta ek sau pachaas'), [['kanta', 150]]);
+  // English "so" must not turn into a hundred
+  assert.deepEqual(it('so chai 50'), [['khana', 50]]);
+});

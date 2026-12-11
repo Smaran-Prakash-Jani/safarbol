@@ -115,7 +115,8 @@ export function buildIndex(lex) {
   for (const [k, list] of Object.entries(lex.controls)) controls[k] = list.map(normalize);
   const n = lex.numbers;
   const nk = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [normalize(k), v]));
-  const N = { units: nk(n.units), ambiguousUnits: nk(n.ambiguousUnits), multipliers: nk(n.multipliers), fractions: nk(n.fractions), prefixes: nk(n.prefixes) };
+  const N = { units: nk(n.units), ambiguousUnits: nk(n.ambiguousUnits), multipliers: nk(n.multipliers), fractions: nk(n.fractions), prefixes: nk(n.prefixes),
+    bare: new Set((n.bareMultipliers || []).map(normalize)) };
   const numWords = new Set([...Object.keys(N.units), ...Object.keys(N.ambiguousUnits), ...Object.keys(N.multipliers),
     ...Object.keys(N.fractions), ...Object.keys(N.prefixes), 'k']);
   const idx = { word2cat, latinWords, phrases, controls, numWords, N, fillers: new Set(lex.fillers.map(normalize)),
@@ -147,7 +148,8 @@ function numberAt(tokens, i, N) {
       cur += unit; any = true; j++; continue;
     }
     const m = mult(t);
-    if (m != null && (any || prefix)) {
+    // "sau", "nooru", "saavirada" on their own mean one hundred / one thousand ("noora aivattu" = 150)
+    if (m != null && (any || prefix || N.bare.has(t))) {
       if (cur === 0) cur = 1;
       total += (cur + prefix) * m; cur = 0; prefix = 0; any = true; j++; continue;
     }
