@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SafarBol · The driver's voice is the receipt</title>
 <meta name="description" content="SafarBol logs Indian truck drivers' trip expenses by voice, in Hindi, Kannada and English. The app asks at the right moment, the driver answers, and the owner sees every rupee live, with the driver's own voice as the receipt.">
-<meta name="theme-color" content="#060708">
 <meta property="og:title" content="SafarBol · The driver's voice is the receipt">
 <meta property="og:description" content="Truck expenses logged by voice in Hindi, Kannada and English. The owner sees every rupee live.">
 <link rel="icon" href="favicon.svg">
@@ -14,7 +13,7 @@
 <meta name="theme-color" content="#06080d">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;650;700;800&family=JetBrains+Mono:wght@500;600&family=Mukta:wght@500;600;700&family=Noto+Sans+Kannada:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600;650;700;800&family=JetBrains+Mono:wght@500;600&family=Mukta:wght@500;600;700&family=Noto+Sans+Kannada:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="css/landing.css">
 <link rel="modulepreload" href="vendor/three.module.min.js">
 </head>
@@ -29,7 +28,7 @@
 
 <header class="nav" id="nav">
   <a class="logo" href="#top" aria-label="SafarBol home">
-    <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#14161a"/><rect x="25" y="12" width="14" height="26" rx="7" fill="#ffb224"/><path d="M17 31a15 15 0 0 0 30 0M32 46v7" stroke="#ffb224" stroke-width="5" fill="none" stroke-linecap="round"/></svg>
+    <img src="favicon.svg" alt="" width="30" height="30">
     <span>Safar<b>Bol</b></span>
   </a>
   <nav class="ticks" id="ticks" aria-label="Chapters"><span class="label" id="tickLabel">00 Start</span></nav>
@@ -73,7 +72,7 @@
   <section data-cam="problem" data-veil="0.35" data-chapter="Problem" id="problem">
     <div class="wrap">
       <p class="eyebrow"><b>01</b> The problem</p>
-      <h2 data-split>₹15,000 in cash. 20 days on the road. No bills.</h2>
+      <h2 data-split>₹15,000 in cash. 20 days on the road. <em>No bills.</em></h2>
       <div class="stats">
         <div class="stat" data-rise><div class="n">₹<span data-count="15000">0</span></div><div class="l">The cash advance an owner hands a driver for one trip, often ₹10,000 to ₹20,000.</div></div>
         <div class="stat" data-rise style="--d:120ms"><div class="n"><span data-count="20">0</span> days</div><div class="l">Before he is back with crumpled slips, and the owner starts asking questions.</div></div>
@@ -95,7 +94,7 @@
   <section data-cam="voice" data-veil="0.25" data-chapter="Why voice" id="voice">
     <div class="wrap">
       <p class="eyebrow"><b>02</b> Why voice, and only voice</p>
-      <h2 data-split>Typing while driving is an offence. Speaking isn’t.</h2>
+      <h2 data-split>Typing while driving is an offence. <em>Speaking isn’t.</em></h2>
       <div class="law">
         <div data-rise><div class="k">Hands on the wheel</div><h3>A form can only be filled later. Later means wrong.</h3><p>Using a handheld phone while driving is an offence under Section 184 of the Motor Vehicles Act.</p></div>
         <div data-rise style="--d:120ms"><div class="k">The right moment</div><h3>An entry is only accurate right after the cash leaves his hand.</h3><p>SafarBol asks exactly then: when the truck moves off after a stop, at a toll plaza, at a pump.</p></div>
@@ -104,12 +103,32 @@
     </div>
   </section>
 
-  <!-- 03 HOW IT WORKS (pinned) -->
+  <!-- 03 IN THE CAB -->
+  <section class="cab" data-cam="cab" data-veil="0" data-chapter="In the cab" id="cab">
+    <div class="cab-stick">
+      <div class="cab-head">
+        <p class="eyebrow"><b>03</b> Inside the cab</p>
+        <h2 data-split>Hands on the wheel. <em>The truck talks.</em></h2>
+        <p class="cab-lede" data-rise>The phone rides on the dashboard. When the truck moves off after a stop, SafarBol asks. The driver answers out loud and keeps driving.</p>
+      </div>
+      <div class="cab-talk">
+        <div class="cab-cap" id="cabCap" aria-live="polite">
+          <div class="cap-who" id="capWho">SafarBol</div>
+          <div class="cap-line" id="capLine">Abhi ruke the. Kuch kharcha hua?</div>
+          <div class="cap-en" id="capEn">You just stopped. Did you spend anything?</div>
+        </div>
+        <button class="listen" id="cabPlay" type="button" aria-pressed="false"><span class="ic" aria-hidden="true"></span><span class="tx">Play it with sound</span><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></button>
+        <p class="cab-note">Move the mouse to look around. Voices on this page are the browser’s own speech; in the app every entry keeps the driver’s real recording.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 HOW IT WORKS (pinned) -->
   <section class="how" data-cam="how" data-veil="0.15" data-chapter="How it works" id="how">
     <div class="stick">
       <div class="copy">
-        <p class="eyebrow"><b>03</b> How it works</p>
-        <h2>The app asks first. The driver just answers.</h2>
+        <p class="eyebrow"><b>04</b> How it works</p>
+        <h2>The app asks first. <em>The driver just answers.</em></h2>
         <div class="rail"><i id="howRail"></i></div>
         <ol class="steps" id="howSteps">
           <li class="on"><span class="ix">01</span><b>Godown stop</b><p>The truck moves off after a stop. SafarBol asks; two expenses go in with one breath.</p></li>
@@ -136,11 +155,26 @@
     <span class="hi">हमाली 800, कांटा 150</span><span class="kn">ಹಮಾಲಿಗೆ 800, ಕಾಂಟಾಕ್ಕೆ 150</span><span>Puncture three hundred</span><span class="hi">डीज़ल आठ हज़ार</span><span class="kn">ಎಂಟು ಸಾವಿರ</span><span>Owner se teen hazaar maango</span><span class="hi">मंज़ूर</span><span>Galat… kanta 200</span>
   </div></div>
 
-  <!-- 04 HOW INDIA SPEAKS -->
+  <!-- 05 THE ROUTE -->
+  <section class="route" data-cam="route" data-veil="0.62" data-chapter="The route" id="route">
+    <div class="wrap">
+      <p class="eyebrow"><b>05</b> One trip, start to finish</p>
+      <h2 data-split>560 km of highway. <em>Every rupee pinned to a place.</em></h2>
+      <div class="rmap">
+        <figure class="rm-map" data-rise>
+          <svg id="rmSvg" role="img" aria-label="Map of the trip from Bhiwandi to Indore with every stop"></svg>
+          <figcaption><span><i class="k"></i>Logged by voice</span><span><i class="k toll"></i>Flag</span><span><i class="k rest"></i>Coming next</span><span><i class="k poi"></i>Pumps, dhabas on the way</span><span class="r">Demo trip · illustrative map</span></figcaption>
+        </figure>
+        <ol class="rm-stops" id="rmStops"></ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- 06 HOW INDIA SPEAKS -->
   <section data-cam="speak" data-veil="0.55" data-chapter="India speaks" id="speak">
     <div class="wrap">
-      <p class="eyebrow"><b>04</b> Built for how India speaks</p>
-      <h2 data-split>Here, one misheard word is lost money.</h2>
+      <p class="eyebrow"><b>06</b> Built for how India speaks</p>
+      <h2 data-split>Here, one misheard word is <em>lost money.</em></h2>
       <p class="lede" data-rise>Every one of these is a real mistake Chrome’s speech recogniser made while we tested. Each fix is now an automated test.</p>
       <div class="heard">
         <div class="row" data-rise><span class="was hi">हमारी 800</span><span class="arr">→</span><span class="now" data-scramble="Hamali ₹800">Hamali ₹800</span><span class="how2"><b>Sound-alike match</b>Words one letter apart from a trucking word count as that word.</span></div>
@@ -155,20 +189,20 @@
   <!-- 05 OWNER -->
   <section data-cam="owner" data-veil="0.5" data-chapter="The owner" id="owner">
     <div class="wrap">
-      <p class="eyebrow"><b>05</b> Why the owner pays</p>
-      <h2 data-split>Trust is the product. Every flag shows the rupees.</h2>
+      <p class="eyebrow"><b>07</b> Why the owner pays</p>
+      <h2 data-split>Trust is the product. <em>Every flag shows the rupees.</em></h2>
       <div class="owner-grid">
         <div class="panel" data-rise>
           <div class="ph"><b>MH-04-AB-1234 · Ramesh</b><span>Live · 6 entries</span></div>
           <table class="ledger" aria-label="Trip ledger">
-            <tr style="--d:0ms"><td class="t">06:12</td><td class="c">Hamali <small>Bhiwandi godown</small></td><td><span class="play">▶</span></td><td class="a">₹800</td></tr>
-            <tr style="--d:90ms"><td class="t">06:12</td><td class="c">Kanta <small>Bhiwandi godown</small></td><td><span class="play">▶</span></td><td class="a">₹150</td></tr>
-            <tr class="fl" style="--d:180ms"><td class="t">08:47</td><td class="c">Toll, cash <small>Ghoti plaza · FASTag truck</small></td><td><span class="play">▶</span></td><td class="a">₹980</td></tr>
-            <tr style="--d:270ms"><td class="t">10:05</td><td class="c">Diesel <small>Nashik pump · route check OK</small></td><td><span class="play">▶</span></td><td class="a">₹8,000</td></tr>
-            <tr style="--d:360ms"><td class="t">13:30</td><td class="c">Chai <small>Corrected by “galat”</small></td><td><span class="play">▶</span></td><td class="a">₹30</td></tr>
-            <tr style="--d:450ms"><td class="t">14:02</td><td class="c">Top-up approved <small>“manzoor” · UPI</small></td><td><span class="play">▶</span></td><td class="a">+₹3,000</td></tr>
+            <tr style="--d:0ms"><td class="t">06:12</td><td class="c">Hamali <small>Bhiwandi godown</small></td><td><button class="play" type="button" data-say="हाँ, हमाली आठ सौ, कांटा एक सौ पचास।" data-rom="Haan, hamali aath sau, kanta dedh sau." data-who="d" aria-label="Play: Haan, hamali aath sau, kanta dedh sau."></button></td><td class="a">₹800</td></tr>
+            <tr style="--d:90ms"><td class="t">06:12</td><td class="c">Kanta <small>Bhiwandi godown</small></td><td><button class="play" type="button" data-say="हाँ, हमाली आठ सौ, कांटा एक सौ पचास।" data-rom="Haan, hamali aath sau, kanta dedh sau." data-who="d" aria-label="Play: Haan, hamali aath sau, kanta dedh sau."></button></td><td class="a">₹150</td></tr>
+            <tr class="fl" style="--d:180ms"><td class="t">08:47</td><td class="c">Toll, cash <small>Ghoti plaza · FASTag truck</small></td><td><button class="play" type="button" data-say="कैश, नौ सौ अस्सी।" data-rom="Cash, nau sau assi." data-who="d" aria-label="Play: Cash, nau sau assi."></button></td><td class="a">₹980</td></tr>
+            <tr style="--d:270ms"><td class="t">10:05</td><td class="c">Diesel <small>Nashik pump · route check OK</small></td><td><button class="play" type="button" data-say="डीज़ल आठ हज़ार।" data-rom="Diesel aath hazaar." data-who="d" aria-label="Play: Diesel aath hazaar."></button></td><td class="a">₹8,000</td></tr>
+            <tr style="--d:360ms"><td class="t">13:30</td><td class="c">Chai <small>Corrected by “galat”</small></td><td><button class="play" type="button" data-say="चाय तीन सौ। … नहीं, गलत। चाय तीस।" data-rom="Chai teen sau. Nahin, galat. Chai tees." data-who="d" aria-label="Play: Chai teen sau. Nahin, galat. Chai tees."></button></td><td class="a">₹30</td></tr>
+            <tr style="--d:450ms"><td class="t">14:02</td><td class="c">Top-up approved <small>“manzoor” · UPI</small></td><td><button class="play" type="button" data-say="मंज़ूर।" data-rom="Manzoor." data-who="o" aria-label="Play: Manzoor."></button></td><td class="a">+₹3,000</td></tr>
           </table>
-          <div class="tot"><span>Advance left</span><span>₹<span data-count="8040">0</span></span></div>
+          <div class="tot"><span>Advance left <small class="tot-note">▶ plays what was said</small></span><span>₹<span data-count="8040">0</span></span></div>
         </div>
         <div class="cards">
           <div class="card flag" data-rise style="--d:120ms"><div class="k">Flag · cash toll</div><h3>Cash 980 at Ghoti, on a FASTag truck</h3><p>Since 15 Nov 2025 cash costs double the FASTag fee.</p><div class="money red">₹490 lost</div></div>
@@ -183,8 +217,8 @@
   <section class="anyphone" data-cam="phone" data-veil="0.45" data-chapter="Any phone" id="anyphone">
     <div class="wrap">
       <div>
-        <p class="eyebrow"><b>06</b> No smartphone? Just call.</p>
-        <h2 data-split>Same conversation. Any phone. No data.</h2>
+        <p class="eyebrow"><b>08</b> No smartphone? Just call.</p>
+        <h2 data-split>Same conversation. Any phone. <em>No data.</em></h2>
         <p class="lede" data-rise>Many drivers still carry keypad phones, and data drops on highways. SafarBol runs the same conversation as an ordinary phone call: speak as usual, or press keys. Two misheard answers switch to the keypad by themselves.</p>
         <div class="keylist" data-rise>
           <div><b>1</b>Hamali</div><div><b>6</b>Puncture</div><div><b>2</b>Kanta</div><div><b>7</b>Parking</div>
@@ -206,10 +240,10 @@
   </section>
 
   <!-- 07 UNDER THE HOOD -->
-  <section data-cam="hood" data-veil="0.6" data-chapter="Under the hood" id="hood">
+  <section data-cam="hood" data-veil="0.74" data-chapter="Under the hood" id="hood">
     <div class="wrap">
-      <p class="eyebrow"><b>07</b> Under the hood</p>
-      <h2 data-split>Logic we wrote, not an API we called.</h2>
+      <p class="eyebrow"><b>09</b> Under the hood</p>
+      <h2 data-split>Logic we wrote, <em>not an API we called.</em></h2>
       <p class="lede" data-rise>Money has to be exact. So the understanding layer is our own deterministic, tested code, running in the browser in well under a millisecond. An AI model is only a fallback, never the judge of a rupee.</p>
       <div class="pipe" id="pipe">
         <svg viewBox="0 0 1200 300" role="img" aria-label="Pipeline: voice to owner">
@@ -251,8 +285,8 @@
   <!-- 08 WHAT'S NEXT -->
   <section data-cam="next" data-veil="0.3" data-chapter="What's next" id="next">
     <div class="wrap">
-      <p class="eyebrow"><b>08</b> The road ahead</p>
-      <h2 data-split>From expense log to the driver’s co-pilot.</h2>
+      <p class="eyebrow"><b>10</b> The road ahead</p>
+      <h2 data-split>From expense log to <em>the driver’s co-pilot.</em></h2>
       <div class="road">
         <div class="ms" data-rise><div class="when">Now</div><h3>Working today</h3><ul><li><b>Hindi, Kannada, English</b> end to end</li><li>Money requests and approvals by voice</li><li>Diesel and cash-toll checks</li><li>Phone-call version for any phone</li></ul></div>
         <div class="ms" data-rise style="--d:120ms"><div class="when">3 months</div><h3>A 20-truck pilot</h3><ul><li><b>Android app</b>: knows a stop with the screen off</li><li>Always-on <b>“SafarBol”</b> wake word, on the phone</li><li>Indian speech models (Sarvam, Bhashini)</li><li>Real phone line in India</li></ul></div>
@@ -271,8 +305,8 @@
   <!-- 09 MARKET -->
   <section data-cam="market" data-veil="0.55" data-chapter="Market" id="market">
     <div class="wrap">
-      <p class="eyebrow"><b>09</b> Market and edge</p>
-      <h2 data-split>Everyone tracks the truck. Nobody captures the cash.</h2>
+      <p class="eyebrow"><b>11</b> Market and edge</p>
+      <h2 data-split>Everyone tracks the truck. <em>Nobody captures the cash.</em></h2>
       <div class="mkt">
         <div data-rise><div class="n">~35 L</div><div class="l">truck operators in India; ~75% own fewer than five trucks (Redseer)</div></div>
         <div data-rise style="--d:100ms"><div class="n">₹199</div><div class="l">per truck a month, or ₹99 a trip. Free for the driver.</div></div>
