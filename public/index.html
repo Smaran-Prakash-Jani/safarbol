@@ -245,21 +245,17 @@
       <p class="eyebrow"><b>09</b> Under the hood</p>
       <h2 data-split>Logic we wrote, <em>not an API we called.</em></h2>
       <p class="lede" data-rise>Money has to be exact. So the understanding layer is our own deterministic, tested code, running in the browser in well under a millisecond. An AI model is only a fallback, never the judge of a rupee.</p>
-      <div class="pipe" id="pipe">
-        <svg viewBox="0 0 1200 300" role="img" aria-label="Pipeline: voice to owner">
-          <path class="wire draw" d="M150 90 H250 M410 90 H490 M650 90 H730 M890 90 H970 M1050 140 V200 M970 250 H890 M730 250 H650 M490 250 H410"/>
-          <path class="flow" d="M150 90 H250 M410 90 H490 M650 90 H730 M890 90 H970 M1050 140 V200 M970 250 H890 M730 250 H650 M490 250 H410"/>
-          <g class="node hot"><rect x="10" y="50" width="140" height="80" rx="14"/><text x="28" y="86">Voice</text><text class="s" x="28" y="108">5 ALTERNATIVES</text></g>
-          <g class="node"><rect x="250" y="50" width="160" height="80" rx="14"/><text x="268" y="86">Normalise</text><text class="s" x="268" y="108">KN→DEVANAGARI SHIFT</text></g>
-          <g class="node"><rect x="490" y="50" width="160" height="80" rx="14"/><text x="508" y="86">Match words</text><text class="s" x="508" y="108">623 TERMS · EDIT DIST 1</text></g>
-          <g class="node"><rect x="730" y="50" width="160" height="80" rx="14"/><text x="748" y="86">Numbers</text><text class="s" x="748" y="108">DEDH · SAVA · NOORA</text></g>
-          <g class="node"><rect x="970" y="50" width="200" height="80" rx="14"/><text x="988" y="86">Intent</text><text class="s" x="988" y="108">SPEND · FIX · ASK · SETTLE</text></g>
-          <g class="node"><rect x="970" y="210" width="200" height="80" rx="14"/><text x="988" y="246">Confirm or ask</text><text class="s" x="988" y="268">READ-BACK · “GALAT”</text></g>
-          <g class="node"><rect x="730" y="210" width="160" height="80" rx="14"/><text x="748" y="246">Flags</text><text class="s" x="748" y="268">₹ AT STAKE</text></g>
-          <g class="node"><rect x="490" y="210" width="160" height="80" rx="14"/><text x="508" y="246">Store</text><text class="s" x="508" y="268">SQLITE · OFFLINE QUEUE</text></g>
-          <g class="node hot"><rect x="250" y="210" width="160" height="80" rx="14"/><text x="268" y="246">Owner, live</text><text class="s" x="268" y="268">SERVER-SENT EVENTS</text></g>
-        </svg>
-      </div>
+      <ol class="pipe" id="pipe" aria-label="Pipeline, from the driver's voice to the owner's screen">
+        <li class="n1 hot" style="--k:0"><span class="ix">01</span><b>Voice</b><span class="sub">5 alternatives from the recogniser</span></li>
+        <li class="n2" style="--k:1"><span class="ix">02</span><b>Normalise</b><span class="sub">Kannada shifted onto Devanagari</span></li>
+        <li class="n3" style="--k:2"><span class="ix">03</span><b>Match words</b><span class="sub">623 terms, one letter of slack</span></li>
+        <li class="n4" style="--k:3"><span class="ix">04</span><b>Numbers</b><span class="sub">Dedh, sava, noora, “one fifty”</span></li>
+        <li class="n5" style="--k:4"><span class="ix">05</span><b>Intent</b><span class="sub">Spend · fix · ask · settle</span></li>
+        <li class="n6" style="--k:5"><span class="ix">06</span><b>Confirm or ask</b><span class="sub">Read back; “galat” undoes</span></li>
+        <li class="n7" style="--k:6"><span class="ix">07</span><b>Flags</b><span class="sub">Rupees at stake, with the reason</span></li>
+        <li class="n8" style="--k:7"><span class="ix">08</span><b>Store</b><span class="sub">SQLite + offline queue</span></li>
+        <li class="n9 hot" style="--k:8"><span class="ix">09</span><b>Owner, live</b><span class="sub">Server-sent events</span></li>
+      </ol>
       <div class="metrics">
         <div data-rise><div class="n" data-count="42">0</div><div class="l">automated tests, run on every push</div></div>
         <div data-rise style="--d:80ms"><div class="n" data-count="96">0</div><div class="l">off-script sentences in the test battery</div></div>

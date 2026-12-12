@@ -14,7 +14,7 @@ const graphemes = (s) => {
   try { return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(s)].map((x) => x.segment); } catch { return Array.from(s); }
 };
 
-const FONTS = ['800 100px "Inter Tight"', '600 40px "Inter Tight"', '700 100px Mukta', '700 100px "Noto Sans Kannada"', '600 40px "JetBrains Mono"'];
+const FONTS = ['italic 400 64px "Instrument Serif"', '800 100px "Inter Tight"', '600 40px "Inter Tight"', '700 100px Mukta', '700 100px "Noto Sans Kannada"', '600 40px "JetBrains Mono"'];
 const fontsReady = document.fonts
   ? Promise.race([Promise.all(FONTS.map((f) => document.fonts.load(f).catch(() => null))), new Promise((r) => setTimeout(r, 2500))])
   : Promise.resolve();
@@ -338,7 +338,7 @@ function makeWorld() {
   const glass = M({ color: 0x111a26, roughness: 0.06, metalness: 0.9, emissive: 0x0a1220, emissiveIntensity: 0.6 });
   const rubber = M({ color: 0x0b0b0c, roughness: 0.95, metalness: 0 });
   const headM = M({ color: 0xffffff, emissive: 0xfff2d2, emissiveIntensity: 4 });
-  const tailM = M({ color: 0x2a0000, emissive: 0xff1406, emissiveIntensity: 1.25 }); // kept low: ACES turns a bright red into beige
+  const tailM = M({ color: 0x3a0000, emissive: 0xff0000, emissiveIntensity: 0.8 }); // kept low: ACES turns a bright red into beige
   const ambM = M({ color: 0x2a1500, emissive: 0xff8000, emissiveIntensity: 1.1 });
   const markM = M({ color: 0x402800, emissive: 0xffa21a, emissiveIntensity: 3.5 });
   const flapM = M({ color: 0x9a1717, roughness: 0.7, metalness: 0.1 });
@@ -366,6 +366,7 @@ function makeWorld() {
   const tank = part(new THREE.CylinderGeometry(0.32, 0.32, 1.25, 20), chrome, 1.0, 0.72, -1.55, true, true); tank.rotation.x = Math.PI / 2;
   // sun visor with a tasselled fringe, the way Indian trucks wear it
   part(B(2.5, 0.06, 0.36), cabPaint, 0, 3.17, -5.2, false, false);
+  let fringe; const flaps = [], markers = [];
   { // the fringe is plain geometry: coloured triangles with a gold band, no texture
     const cols = [0xe23b2e, 0xffb627, 0x2bb673, 0x2f7de1, 0xff5fa2].map((c) => new THREE.Color(c));
     const pos = [], col = []; const n = 32, W = 2.5, top = 0.1, bot = -0.09;
@@ -377,7 +378,7 @@ function makeWorld() {
     pos.push(-W / 2, top + 0.03, 0.001, -W / 2, top - 0.01, 0.001, W / 2, top + 0.03, 0.001, W / 2, top + 0.03, 0.001, -W / 2, top - 0.01, 0.001, W / 2, top - 0.01, 0.001);
     for (let k = 0; k < 6; k++) col.push(...gold.toArray());
     const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); fg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); fg.computeVertexNormals();
-    const fringe = new THREE.Mesh(fg, M({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.8 }));
+    fringe = new THREE.Mesh(fg, M({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.8 }));
     fringe.position.set(0, 3.04, -5.385); truck.add(fringe);
   }
   for (const s of [-1, 1]) {
@@ -390,10 +391,13 @@ function makeWorld() {
     part(B(0.15, 0.12, 0.05), ambM, s * 1.14, 1.45, -5.1, false, false);   // indicators
     part(B(0.22, 0.15, 0.04), tailM, s * 1.0, 0.92, 5.04, false, false);
     part(B(0.12, 0.15, 0.04), ambM, s * 0.76, 0.92, 5.04, false, false);
-    part(B(0.5, 0.5, 0.03), flapM, s * 1.0, 0.56, 4.4, false, false);
+    const flap = new THREE.Group(); flap.position.set(s * 1.0, 0.82, 4.4); truck.add(flap); // hinged at the top so it can swing
+    const fm = new THREE.Mesh(B(0.5, 0.5, 0.03), flapM); fm.position.y = -0.26; flap.add(fm); flaps.push(flap);
     for (let z = -1.7; z <= 4.9; z += 0.94) {
-      part(B(0.08, 0.08, 0.08), markM, s * 1.27, 3.62, z, false, false);
+      const mm = M({ color: 0x402800, emissive: 0xffa21a, emissiveIntensity: 3.5 }); // one material each, so the lights can chase
+      part(B(0.08, 0.08, 0.08), mm, s * 1.27, 3.62, z, false, false);
       const mg = glow(0xffa21a, 0.55, 0.8); mg.position.set(s * 1.3, 3.62, z); truck.add(mg);
+      markers.push({ mm, mg, i: Math.round((z + 1.7) / 0.94) });
     }
   }
   const wheels = [];
@@ -419,46 +423,36 @@ function makeWorld() {
   const frontPlate = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.123), plateM); frontPlate.position.set(0, 0.98, -5.315); frontPlate.rotation.y = Math.PI; truck.add(frontPlate);
   fontsReady.then(() => plateTex.userData.redraw());
 
-  // the back of the truck, painted the way truck artists paint it: "BOL OK PLEASE"
+  // the back of the truck: the owner's name, the SafarBol mark, and a live voice waveform in front of it
   const backTex = canvasTex(1024, 1024, (g, w, h) => {
-    const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#13203a'); bg.addColorStop(1, '#0b1222'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 16; i++) { // red and white reflective tape around the edge
-      g.fillStyle = i % 2 ? '#f4efe4' : '#e0322a'; g.fillRect(i * 64, 0, 64, 24); g.fillRect(i * 64, h - 24, 64, 24);
-      g.fillStyle = i % 2 ? '#e0322a' : '#f4efe4'; g.fillRect(0, i * 64, 24, 64); g.fillRect(w - 24, i * 64, 24, 64);
-    }
-    for (let i = 0; i < 12; i++) { // scalloped band
-      const x = 64 + i * 81;
-      g.fillStyle = '#ffb627'; g.beginPath(); g.arc(x, 40, 36, 0, Math.PI); g.fill();
-      g.fillStyle = '#1aa38f'; g.beginPath(); g.arc(x, 40, 20, 0, Math.PI); g.fill();
-      g.fillStyle = '#e0322a'; g.beginPath(); g.arc(x, 40, 8, 0, Math.PI); g.fill();
-    }
-    const paint = (txt, x, y, font, fill, edge = '#0b1222', glow = '#ffd36a') => {
-      g.font = font; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
-      g.lineWidth = 22; g.strokeStyle = edge; g.strokeText(txt, x, y);
-      g.lineWidth = 8; g.strokeStyle = glow; g.strokeText(txt, x, y);
-      g.fillStyle = fill; g.fillText(txt, x, y);
-    };
-    // lotus with OK in the middle
-    const cx = w / 2, cy = 270;
-    for (let k = -3; k <= 3; k++) {
-      g.save(); g.translate(cx, cy + 40); g.rotate(k * 0.36);
-      g.fillStyle = k % 2 ? '#ff5fa2' : '#ff8fc0'; g.beginPath(); g.ellipse(0, -78, 34, 86, 0, 0, Math.PI * 2); g.fill();
-      g.restore();
-    }
-    g.fillStyle = '#1aa38f'; g.beginPath(); g.ellipse(cx, cy + 92, 150, 26, 0, 0, Math.PI * 2); g.fill();
-    paint('OK', cx, cy + 40, '800 92px "Inter Tight", sans-serif', '#ffffff', '#7a1440', '#ffd36a');
-    paint('BOL', 190, 330, '800 132px "Inter Tight", sans-serif', '#ff5a4e');
-    paint('PLEASE', 818, 318, '800 92px "Inter Tight", sans-serif', '#3ee6b5');
-    // the name, big, in Devanagari
-    const ng = g.createLinearGradient(0, 470, 0, 640); ng.addColorStop(0, '#ffd36a'); ng.addColorStop(1, '#ff7a1a');
-    paint('सफ़रबोल', cx, 610, '700 176px Mukta, sans-serif', ng, '#0b1222', '#e0322a');
-    g.fillStyle = 'rgba(244,239,228,0.9)'; g.font = '600 40px "JetBrains Mono", monospace'; g.textAlign = 'center';
-    g.fillText('TRUCK KA KHARCHA, BOL KE LIKHO', cx, 712);
-    for (let i = 0; i < 9; i++) { g.fillStyle = ['#e0322a', '#ffb627', '#1aa38f'][i % 3]; g.beginPath(); g.arc(cx - 320 + i * 80, 772, 9, 0, Math.PI * 2); g.fill(); }
-    paint('USE DIPPER AT NIGHT', cx, 880, '800 62px "Inter Tight", sans-serif', '#f4efe4', '#0b1222', '#e0322a');
+    const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#16203a'); bg.addColorStop(1, '#070a13'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    const sheen = g.createLinearGradient(0, 0, w, h); sheen.addColorStop(0, 'rgba(255,255,255,0.05)'); sheen.addColorStop(0.5, 'rgba(255,255,255,0)'); g.fillStyle = sheen; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(255,182,39,0.55)'; g.lineWidth = 4; g.strokeRect(22, 22, w - 44, h - 44);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#ffb627'; g.font = '600 34px "JetBrains Mono", monospace'; g.fillText('GUPTA ROADWAYS · BHIWANDI', w / 2, 86);
+    // the app icon
+    g.save(); g.translate(w / 2 - 170, 132); const k = 340 / 512; g.scale(k, k);
+    const ib = g.createLinearGradient(0, 0, 0, 512); ib.addColorStop(0, '#1d2846'); ib.addColorStop(1, '#05070c');
+    g.fillStyle = ib; g.beginPath(); g.roundRect(0, 0, 512, 512, 116); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.12)'; g.lineWidth = 6; g.stroke();
+    const ia = g.createLinearGradient(64, 104, 448, 444); ia.addColorStop(0, '#ffd25e'); ia.addColorStop(1, '#ff8a00');
+    g.fillStyle = ia; g.fill(new Path2D('M124 104h264a60 60 0 0 1 60 60v150a60 60 0 0 1-60 60H226l-86 70v-70h-16a60 60 0 0 1-60-60V164a60 60 0 0 1 60-60z'));
+    const ir = g.createLinearGradient(0, 136, 0, 374); ir.addColorStop(0, '#2a3350'); ir.addColorStop(1, '#0b1020');
+    g.fillStyle = ir; g.fill(new Path2D('M194 374l52-238h20l52 238z'));
+    g.fillStyle = '#ffe9b8'; for (const [x, y, ww, hh] of [[251, 322, 10, 40], [252, 262, 8, 34], [253, 214, 6, 26], [254, 176, 4, 18], [255, 148, 2, 12]]) g.fillRect(x, y, ww, hh);
+    g.restore();
+    // the name
+    g.font = '800 150px "Inter Tight", sans-serif'; const sw = g.measureText('Safar').width, bw = g.measureText('Bol').width; const x0 = w / 2 - (sw + bw) / 2;
+    g.textAlign = 'left'; g.fillStyle = '#f4efe4'; g.fillText('Safar', x0, 604); g.fillStyle = '#ffb627'; g.fillText('Bol', x0 + sw, 604);
+    g.textAlign = 'center'; g.fillStyle = 'rgba(244,239,228,0.86)'; g.font = 'italic 400 62px "Instrument Serif", Georgia, serif'; g.fillText('The driver’s voice is the receipt.', w / 2, 700);
+    // reflective conspicuity tape along the bottom
+    for (let i = 0; i < 32; i++) { g.fillStyle = i % 2 ? '#f4efe4' : '#d9261c'; g.beginPath(); const x = i * 36 - 20; g.moveTo(x, 958); g.lineTo(x + 36, 958); g.lineTo(x + 56, 1002); g.lineTo(x + 20, 1002); g.closePath(); g.fill(); }
   });
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(2.36, 2.36), new THREE.MeshStandardMaterial({ map: backTex, roughness: 0.6, metalness: 0.1, emissive: 0xffffff, emissiveMap: backTex, emissiveIntensity: 0.16 }));
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(2.36, 2.36), new THREE.MeshStandardMaterial({ map: backTex, roughness: 0.6, metalness: 0.1, emissive: 0xffffff, emissiveMap: backTex, emissiveIntensity: 0.22 }));
   back.position.set(0, 2.35, 5.055); truck.add(back);
+  // the live waveform on the back: it jumps when someone speaks
+  const WAVE = 33; const wave = new THREE.InstancedMesh(B(0.028, 1, 0.012), M({ color: 0x3a2500, emissive: 0xffb627, emissiveIntensity: 1.6 }), WAVE);
+  truck.add(wave); const waveM = new THREE.Matrix4(); let waveLevel = 0;
   fontsReady.then(() => backTex.userData.redraw());
 
   // headlight beams (fake volumetric) + a real spot for the road and props
@@ -505,7 +499,8 @@ function makeWorld() {
   gauge.position.set(0.55, 2.37, -4.615); gauge.rotation.x = -0.3; cabIn.add(gauge);
   fontsReady.then(() => gaugeTex.userData.redraw());
   // steering wheel, bus-style, on a steep column
-  const wheel = new THREE.Group(); wheel.position.set(0.55, 2.36, -4.42); wheel.rotation.x = -0.85; cabIn.add(wheel);
+  const wheelMount = new THREE.Group(); wheelMount.position.set(0.55, 2.36, -4.42); wheelMount.rotation.x = -0.85; cabIn.add(wheelMount);
+  const wheel = new THREE.Group(); wheelMount.add(wheel);
   wheel.add(new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.024, 12, 56), rimM));
   for (let k = 0; k < 3; k++) { const a = k * (Math.PI * 2 / 3) - Math.PI / 2; const sp = new THREE.Mesh(B(0.2, 0.035, 0.02), rimM); sp.position.set(Math.cos(a) * 0.12, Math.sin(a) * 0.12, 0); sp.rotation.z = a; wheel.add(sp); }
   const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.045, 20), trimM); hub.rotation.x = Math.PI / 2; wheel.add(hub);
@@ -779,6 +774,23 @@ function makeWorld() {
   const tmpR = new THREE.Vector3();
 
 
+  /* ---------- dust in the headlight beams ---------- */
+  const DUST = small ? 110 : 240;
+  const dPos = new Float32Array(DUST * 3); const dSeed = new Float32Array(DUST);
+  const dustAt = (i, z) => {
+    const zz = z ?? -6 - Math.random() * 22; const spread = 0.35 + (-zz - 5.5) * 0.11;
+    dPos[i * 3] = (Math.random() < 0.5 ? -0.86 : 0.86) + (Math.random() - 0.5) * 2 * spread; dPos[i * 3 + 1] = 1.25 + (Math.random() - 0.45) * spread * 0.9; dPos[i * 3 + 2] = zz; dSeed[i] = Math.random() * 100;
+  };
+  for (let i = 0; i < DUST; i++) dustAt(i);
+  const dustG = new THREE.BufferGeometry(); dustG.setAttribute('position', new THREE.BufferAttribute(dPos, 3));
+  const dust = new THREE.Points(dustG, new THREE.PointsMaterial({ color: 0xffe2b0, size: 0.06, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  dust.frustumCulled = false; truck.add(dust);
+  /* ---------- a car overtaking in the right lane ---------- */
+  const car = new THREE.Group(); car.position.set(3.6, 0, 60); scene.add(car);
+  { const body = new THREE.Mesh(B(1.8, 0.75, 4.2), new THREE.MeshStandardMaterial({ color: 0x8a1c22, roughness: 0.35, metalness: 0.6 })); body.position.y = 0.62; car.add(body);
+    const top = new THREE.Mesh(B(1.6, 0.6, 2.2), new THREE.MeshStandardMaterial({ color: 0x0c1018, roughness: 0.1, metalness: 0.9 })); top.position.set(0, 1.25, 0.2); car.add(top);
+    for (const s of [-1, 1]) { const t = new THREE.Mesh(B(0.32, 0.12, 0.04), emis(0xff1406, 1.2)); t.position.set(s * 0.65, 0.78, 2.12); car.add(t); const h = glow(0xfff1d6, 1.6, 0.9); h.position.set(s * 0.62, 0.7, -2.2); car.add(h); const r = glow(0xff2a1a, 0.9, 0.7); r.position.set(s * 0.65, 0.78, 2.3); car.add(r); } }
+
   /* ---------- per-frame state ---------- */
   const cam = { p: new THREE.Vector3(...PRESETS.hero.p), t: new THREE.Vector3(...PRESETS.hero.t), f: 30, dusk: 1, v: 9 };
   const want = { p: new THREE.Vector3(), t: new THREE.Vector3(), f: 30, dusk: 1, v: 9 };
@@ -858,6 +870,28 @@ function makeWorld() {
     truck.position.y = Math.sin(time * 9) * 0.012 + Math.sin(time * 2.3) * 0.008;
     truck.rotation.z = Math.sin(time * 1.6) * 0.004;
     odo += v * dt * 0.06; if (odoEl) odoEl.textContent = odo.toFixed(1).padStart(5, '0');
+
+    // the truck comes alive: chasing roof lights, swaying fringe and mud flaps, a jolt on road joints, the waveform on the back
+    const bump = Math.exp(-Math.pow(((time % 3.7) - 0.15) / 0.07, 2)) * 0.028 * (started ? 1 : 0);
+    truck.position.y += bump; truck.rotation.x = -bump * 0.25;
+    for (const m of markers) { const c = Math.max(0, Math.cos(time * 5 - m.i * 0.9)); m.mm.emissiveIntensity = 1.2 + 3.2 * c; m.mg.userData.base = 0.35 + 0.65 * c; }
+    if (fringe) fringe.rotation.x = Math.sin(time * 2.6) * 0.05 + Math.sin(time * 7.1) * 0.015 - 0.06;
+    for (const [k, f] of flaps.entries()) f.rotation.x = Math.sin(time * 6.5 + k * 1.7) * 0.06 + 0.12 + bump * 3;
+    waveLevel = lerp(waveLevel, speaking || phoneState.mode !== 'idle' ? 1 : 0.3, 1 - Math.exp(-dt * 6));
+    for (let i = 0; i < WAVE; i++) {
+      const u = i / (WAVE - 1) - 0.5; const env = Math.exp(-u * u * 5);
+      const hgt = 0.015 + env * waveLevel * (0.06 + 0.16 * Math.abs(Math.sin(time * 9 + i * 0.7) * Math.sin(time * 3.3 + i * 1.9)));
+      waveM.makeScale(1, hgt, 1).setPosition(u * 1.7, 1.58, 5.068); wave.setMatrixAt(i, waveM);
+    }
+    wave.instanceMatrix.needsUpdate = true;
+    // dust drifting through the beams, the steering wheel's small corrections, the overtaking car
+    for (let i = 0; i < DUST; i++) {
+      dPos[i * 3 + 2] += (v * 0.85 + 1.5) * dt; dPos[i * 3] += Math.sin(time * 1.3 + dSeed[i]) * 0.003; dPos[i * 3 + 1] += Math.cos(time * 1.1 + dSeed[i]) * 0.002;
+      if (dPos[i * 3 + 2] > -5.4) dustAt(i, -28);
+    }
+    dustG.attributes.position.needsUpdate = true;
+    wheel.rotation.z = Math.sin(time * 0.7) * 0.07 + Math.sin(time * 1.9) * 0.025;
+    if (started) { car.position.z -= 5.5 * dt; if (car.position.z < -260) car.position.z = 70; }
 
     // fog-like fade for additive glows
     for (const s of faded) { s.getWorldPosition(tmp); const d = tmp.distanceTo(camera.position); s.material.opacity = s.userData.base * Math.exp(-Math.pow(FOG * 0.85 * d, 2)); }
