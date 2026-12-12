@@ -27,7 +27,9 @@ let micOk = true;
 const ui = new BroadcastChannel('safarbol-ui');
 
 // ---------- language: Hindi (default) or Kannada; everything the driver hears and says follows it ----------
-let lang = (params.get('lang') || localStorage.getItem('safarbol:lang') || 'hi') === 'kn' ? 'kn' : 'hi';
+const LANG_OK = ['hi', 'kn', 'en'];
+let lang = params.get('lang') || localStorage.getItem('safarbol:lang') || 'hi';
+if (!LANG_OK.includes(lang)) lang = 'hi';
 const PH = () => phrasesFor(lang);
 const NOTES = {
   hi: {
@@ -42,14 +44,25 @@ const NOTES = {
     recording: 'Network illa. Dhwani record aagtide…', askMoney: 'Advance kammi aagtideya? Heli: "SafarBol, mooru saavira duddu beku"',
     waitOwner: 'Owner uttarakke kaayuttiddeve…', reqWaiting: 'Owner-ge request', reqOk: 'Owner kalisidru', reqNo: 'Owner beda andru',
   },
+  en: {
+    noAnswer: 'No answer. I will ask again in a while.', tripDone: 'Trip over. The settlement went to the owner.',
+    reached: 'Reached Indore. Say: "SafarBol, end trip"', noGps: 'No GPS. You can still tap the mic and speak.',
+    recording: 'No network. Recording your voice…', askMoney: 'Advance running low? Say: "SafarBol, ask owner for 3000"',
+    waitOwner: 'Waiting for the owner…', reqWaiting: 'Asked the owner', reqOk: 'Owner sent it', reqNo: 'Owner said no',
+  },
 };
 const NT = () => NOTES[lang];
 // What the demo banner suggests at each stop, in the driver's language
 const SUGGEST = {
   hi: { godown: ['Haan, hamali 800, dharam kanta 150', 'Chai nashta dedh sau. Bas.'], toll: ['Cash 980'], pump: ['Aath hazaar'],
-    dhaba: ['Chai pachaas', 'Galat', 'Chai tees'], money: ['SafarBol, owner se teen hazaar maango'], end: ['SafarBol, trip khatam', 'Haan, sahi hai'], gps: ['SafarBol, likho'] },
+    dhaba: ['Chai pachaas', 'Galat', 'Chai tees'], money: ['SafarBol, owner se teen hazaar maango'], end: ['SafarBol, trip khatam', 'Haan, sahi hai'], gps: ['SafarBol, likho'],
+    free: ['Puncture teen sau', 'Galat', 'Puncture dhai sau', 'Police ko do sau diye', 'Kitna bacha?', 'Owner se do hazaar maango', 'Trip khatam', 'Haan, sahi hai'] },
   kn: { godown: ['Haudu, hamali 800, kanta 150', 'Tea tindi 150. Saaku.'], toll: ['Cash 980'], pump: ['Entu saavira'],
-    dhaba: ['Tea aivattu', 'Tappu', 'Tea moovattu'], money: ['SafarBol, mooru saavira duddu beku'], end: ['SafarBol, trip mugitu', 'Haudu, sari'], gps: ['SafarBol, bari'] },
+    dhaba: ['Tea aivattu', 'Tappu', 'Tea moovattu'], money: ['SafarBol, mooru saavira duddu beku'], end: ['SafarBol, trip mugitu', 'Haudu, sari'], gps: ['SafarBol, bari'],
+    free: ['Punchar munnooru', 'Tappu', 'Punchar innoora aivattu', 'Oota innooru', 'Eshtu ulidide?', 'SafarBol, eradu saavira duddu beku', 'Trip mugitu', 'Haudu, sari'] },
+  en: { godown: ['Yes, loading 800, weighbridge 150', 'Tea 150. That is all.'], toll: ['Cash 980'], pump: ['Eight thousand'],
+    dhaba: ['Tea 50', 'Wrong', 'Tea 30'], money: ['SafarBol, ask owner for 3000'], end: ['SafarBol, end trip', 'Yes, correct'], gps: ['SafarBol, write this'],
+    free: ['Puncture 300', 'Wrong', 'Puncture 250', 'Paid the police 200', 'How much is left?', 'Ask owner for 2000', 'End trip', 'Yes, correct'] },
 };
 const SG = () => SUGGEST[lang];
 
@@ -112,20 +125,28 @@ const watcher = new TripWatcher(() => {});
 // ---------- screen ----------
 const STATUS_ALL = {
   hi: {
-    off: ['Trip shuru karein', 'Start the demo trip, or a real trip with GPS'],
-    idle: ['Chal rahe hain', 'Boliye "SafarBol, likho" kabhi bhi'],
+    off: ['Trip shuru karein', 'Mic dabaakar boliye, ya demo trip chalaiye'],
+    idle: ['Chal rahe hain', 'Mic dabaiye, ya boliye "SafarBol"'],
     speaking: ['SafarBol bol raha hai', ''],
     listening: ['Sun raha hoon', 'Boliye…'],
     saved: ['Likh liya', ''],
     offline: ['Network nahi', 'Awaaz phone mein save hai. Network aate hi bhej denge.'],
   },
   kn: {
-    off: ['Trip shuru maadi', 'Demo trip athava GPS trip shuru maadi'],
-    idle: ['Hogtidivi', '"SafarBol, bari" anta yaavaaga bekaadru heli'],
+    off: ['Trip shuru maadi', 'Mic otti maataadi, athava demo trip shuru maadi'],
+    idle: ['Hogtidivi', 'Mic otti, athava "SafarBol" anta heli'],
     speaking: ['SafarBol maataadtide', ''],
     listening: ['Kelstideeni', 'Heli…'],
     saved: ['Baredukonde', ''],
     offline: ['Network illa', 'Dhwani phone-nalli ide. Network bandaaga kalistivi.'],
+  },
+  en: {
+    off: ['Start a trip', 'Tap the mic and speak, or start the demo trip'],
+    idle: ['On the road', 'Tap the mic, or say "SafarBol"'],
+    speaking: ['SafarBol is speaking', ''],
+    listening: ['Listening', 'Speak now…'],
+    saved: ['Saved', ''],
+    offline: ['No network', 'Your voice is saved on the phone and goes out when the network is back.'],
   },
 };
 let STATUS = STATUS_ALL[lang];
@@ -198,7 +219,12 @@ function showSuggestion() {
   $('#suggest').hidden = !s;
   if (s) $('#suggest-text').textContent = s;
 }
-function nextSuggestion() { suggestions.shift(); showSuggestion(); }
+function nextSuggestion() {
+  if (tripMode === 'free' && suggestions.length > 1) suggestions.push(suggestions.shift()); // free talk: examples cycle
+  else suggestions.shift();
+  showSuggestion();
+}
+const FREE_TITLE = { hi: 'Khud boliye', kn: 'Neeve heli', en: 'Your turn' };
 
 // ---------- speaking and listening ----------
 async function say(phrase, opts) {
@@ -286,6 +312,7 @@ async function converse(trig) {
     if (p.has.endTrip) { await settle(); break; }
     if (p.has.delete) { await deleteLast(); break; }
     if (!p.items.length && !p.bare.length && (p.has.remaining || p.has.today)) { await answerDriver(p); break; }
+    if (p.has.help && !p.items.length && !p.bare.length) { if (fails++ >= 2) break; await say(PH().help); continue; }
 
     let items = resolveItems(p, ctxCat);
     if (!items.length) {
@@ -395,7 +422,7 @@ async function choose(options) {
   const p = parseHeard(h).best;
   const said = amountsIn(p).find((a) => options.includes(a));
   if (said != null) return said;
-  if (/\b(dusra|doosra|second|eradaneyadu|eradanedu)\b|दूसरा|एरडने/.test(p.norm)) return options[1];
+  if (/\b(dusra|doosra|second|eradaneyadu|eradanedu|latter|last)\b|दूसरा|एरडने/.test(p.norm)) return options[1];
   return options[0];
 }
 
@@ -541,6 +568,7 @@ function onWakePhrase(alternatives) {
   showHeard(p.text);
   nextSuggestion();
   const q = parseUtterance(p.afterWake, lex);
+  if (q.has.help && !q.items.length && !q.bare.length) return exclusive(() => say(PH().help));
   if (q.has.request) return exclusive(() => requestMoney(q, null));
   if (q.has.endTrip) return exclusive(settle);
   if (q.has.delete) return exclusive(deleteLast);
@@ -683,6 +711,19 @@ watcher.onEvent = (e) => {
   queueEvent(e);
 };
 
+// Tap the mic and speak: works at any time, with no trip started ("free" mode for anyone trying it).
+async function talk() {
+  if (busy) return;
+  if (tripMode === 'none') {
+    if (!(await prepare())) return;
+    tripMode = 'free';
+    watcher.reset();
+    wake.start();
+    setSuggestions(SG().free, FREE_TITLE[lang]);
+  }
+  queueEvent({ type: 'wake' });
+}
+
 let geoId = null;
 async function runGps() {
   if (!('geolocation' in navigator)) { alertBox('GPS is not available on this device.'); return; }
@@ -715,9 +756,9 @@ function applyLang() {
   STATUS = STATUS_ALL[lang];
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-lang]').forEach((b) => b.classList.toggle('on', b.dataset.lang === lang));
-  document.querySelectorAll('[data-kn]').forEach((el) => {
+  document.querySelectorAll('[data-kn], [data-en]').forEach((el) => {
     el.dataset.hi ??= el.textContent;
-    el.textContent = lang === 'kn' ? el.dataset.kn : el.dataset.hi;
+    el.textContent = el.dataset[lang] ?? el.dataset.hi;
   });
   setStatus(statusKey);
 }
@@ -734,6 +775,7 @@ function setLang(l) {
     if (was && !busy) wake.start();
   }
   if (tripMode === 'gps') setSuggestions(SG().gps, 'Real trip (GPS)');
+  if (tripMode === 'free') setSuggestions(SG().free, FREE_TITLE[lang]);
 }
 
 // ---------- boot ----------
@@ -746,6 +788,7 @@ async function boot() {
   applyLang();
   document.querySelectorAll('[data-lang]').forEach((b) => (b.onclick = () => setLang(b.dataset.lang)));
   document.body.classList.toggle('local-mode', store.mode === 'local');
+  $('#talk').onclick = () => talk();
   $('#start-demo').onclick = () => { $('#start-demo').disabled = true; $('#start-gps').disabled = true; runDemo(); };
   $('#start-gps').onclick = () => { $('#start-demo').disabled = true; $('#start-gps').disabled = true; runGps(); };
   $('#offline').onchange = (e) => { store.setForceOffline(e.target.checked); render(); };

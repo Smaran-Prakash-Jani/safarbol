@@ -131,11 +131,12 @@ function hasPhrase(padded, list) {
 
 // ---------- numbers ----------
 
+const EN_ONES = new Set(['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']);
 function numberAt(tokens, i, N) {
   const mult = (t) => N.multipliers[t] ?? (t === 'k' ? 1000 : undefined);
   const isNumTok = (t) => t != null && (/^\d+(\.\d+)?$/.test(t) || N.units[t] != null || N.fractions[t] != null ||
     mult(t) != null || (N.ambiguousUnits[t] != null));
-  let j = i, total = 0, cur = 0, prefix = 0, any = false;
+  let j = i, total = 0, cur = 0, prefix = 0, any = false, enOne = false;
   while (j < tokens.length) {
     const t = tokens[j];
     const nxt = tokens[j + 1];
@@ -144,9 +145,14 @@ function numberAt(tokens, i, N) {
     if (/^\d+(\.\d+)?$/.test(t)) { if (cur > 0) break; cur = Number(t); any = true; j++; continue; }
     const unit = N.units[t] ?? (N.ambiguousUnits[t] != null && mult(nxt) != null ? N.ambiguousUnits[t] : undefined);
     if (unit != null) {
-      if (cur > 0 && !(cur >= 20 && cur % 10 === 0 && unit < 10)) break; // "twenty five" ok, "800 150" not
+      if (enOne && unit >= 10 && unit < 100) { cur = cur * 100 + unit; enOne = false; j++; continue; } // Indian English "one fifty" = 150
+      const onesAfterTens = cur >= 20 && cur % 10 === 0 && unit < 10; // "twenty five"
+      const tensAfterHundreds = cur >= 100 && cur % 100 === 0 && unit < 100; // Kannada "naanoora tombattu" = 490
+      if (cur > 0 && !onesAfterTens && !tensAfterHundreds) break; // "800 150" stays two numbers
+      enOne = cur === 0 && EN_ONES.has(t);
       cur += unit; any = true; j++; continue;
     }
+    enOne = false;
     const m = mult(t);
     // "sau", "nooru", "saavirada" on their own mean one hundred / one thousand ("noora aivattu" = 150)
     if (m != null && (any || prefix || N.bare.has(t))) {
@@ -270,7 +276,8 @@ export function resolveItems(p, contextCategory) {
       note: contextCategory ? null : p.unknown.join(' ') || null,
     }));
   } else if (p.bare.length && items.length && items.every((i) => i.amount != null)) {
-    for (const amount of p.bare) items.push({ category: 'other', amount, note: p.unknown.join(' ') || null });
+    // a single digit next to real expenses is a count ("one tea 30"), not money
+    for (const amount of p.bare) if (amount >= 10) items.push({ category: 'other', amount, note: p.unknown.join(' ') || null });
   }
   if (contextCategory === 'toll') for (const it of items) if (it.category === 'toll' && !it.payment) it.payment = 'cash';
   return items;
@@ -444,6 +451,8 @@ export const PHRASES_HI = {
   askRequest: { text: 'Kitne paise chahiye?', speech: 'कितने पैसे चाहिए?' },
   requestFailed: { text: 'Network nahi hai. Thodi der mein phir boliye.', speech: 'नेटवर्क नहीं है। थोड़ी देर में फिर बोलिए।' },
   requestDeclined: { text: 'Owner ne abhi paise nahi bheje. Unse baat kar lijiye.', speech: 'ओनर ने अभी पैसे नहीं भेजे। उनसे बात कर लीजिए।' },
+  help: { text: 'Kharcha boliye, jaise "hamali 800". "Galat" bolkar sudhaariye. "Kitna bacha" poochiye. Paise chahiye to "owner se paise maango". Aakhir mein "trip khatam".',
+    speech: 'खर्चा बोलिए, जैसे हमाली 800। गलत बोलकर सुधारिए। कितना बचा, पूछिए। पैसे चाहिए तो बोलिए, ओनर से पैसे मांगो। आखिर में बोलिए, ट्रिप खत्म।' },
 };
 export const PHRASES = PHRASES_HI;
 
@@ -469,17 +478,52 @@ export const PHRASES_KN = {
   askRequest: { text: 'Eshtu duddu beku?', speech: 'ಎಷ್ಟು ದುಡ್ಡು ಬೇಕು?' },
   requestFailed: { text: 'Network illa. Swalpa hottu bittu matte heli.', speech: 'ನೆಟ್‌ವರ್ಕ್ ಇಲ್ಲ. ಸ್ವಲ್ಪ ಹೊತ್ತು ಬಿಟ್ಟು ಮತ್ತೆ ಹೇಳಿ.' },
   requestDeclined: { text: 'Owner eega duddu kalisilla. Avara jothe maatadi.', speech: 'ಓನರ್ ಈಗ ದುಡ್ಡು ಕಳಿಸಿಲ್ಲ. ಅವರ ಜೊತೆ ಮಾತಾಡಿ.' },
+  help: { text: 'Kharchu heli, "hamali 800" haage. "Tappu" andre sari maadteeni. "Eshtu ulidide" kelabahudu. "Duddu beku" andre owner-ge request. Kone-ge "trip mugitu".',
+    speech: 'ಖರ್ಚು ಹೇಳಿ, ಹಮಾಲಿ 800 ಹಾಗೆ. ತಪ್ಪು ಅಂದ್ರೆ ಸರಿ ಮಾಡ್ತೀನಿ. ಎಷ್ಟು ಉಳಿದಿದೆ ಅಂತ ಕೇಳಬಹುದು. ದುಡ್ಡು ಬೇಕು ಅಂದ್ರೆ ಓನರ್‌ಗೆ ರಿಕ್ವೆಸ್ಟ್. ಕೊನೆಗೆ, ಟ್ರಿಪ್ ಮುಗಿತು.' },
 };
 
-export const LANGS = { hi: { rec: 'hi-IN', tts: 'hi-IN', name: 'हिंदी' }, kn: { rec: 'kn-IN', tts: 'kn-IN', name: 'ಕನ್ನಡ' } };
-export const phrasesFor = (lang) => (lang === 'kn' ? PHRASES_KN : PHRASES_HI);
+// English, for drivers and visitors who prefer it: the screen text and the speech are the same.
+const en1 = (text) => ({ text, speech: text });
+export const PHRASES_EN = {
+  stopAsk: en1('You just stopped. Did you spend anything?'),
+  tollAsk: en1('Toll: FASTag or cash?'),
+  pumpAsk: en1('How much diesel did you fill?'),
+  wakeAsk: en1('Yes, tell me. What did you spend?'),
+  again: en1('Did you spend anything? Tell me.'),
+  ok: en1('Okay.'),
+  fastagOk: en1('Okay, paid by FASTag.'),
+  onlyAmount: en1('Just say the amount.'),
+  voiceNote: en1("I didn't get that. I saved your voice for the owner."),
+  whatToChange: en1('What should I change?'),
+  notChanged: en1('Nothing changed.'),
+  deleted: en1('Deleted.'),
+  kept: en1('Okay, I kept it.'),
+  nothingToDelete: en1('There is no entry yet.'),
+  offline: en1('No network. I saved your voice.'),
+  sentToOwner: en1('Done. Sent to the owner.'),
+  notUnderstood: en1("I didn't get that. Please say it again."),
+  askRequest: en1('How much money do you need?'),
+  requestFailed: en1('No network. Try again in a little while.'),
+  requestDeclined: en1("The owner hasn't sent money yet. Please call them."),
+  help: en1("Say what you spent, like loading 800. Say wrong to fix it, how much is left for your balance, ask owner for 3000 for money, and end trip to settle."),
+};
+
+export const LANGS = { hi: { rec: 'hi-IN', tts: 'hi-IN', name: 'हिंदी' }, kn: { rec: 'kn-IN', tts: 'kn-IN', name: 'ಕನ್ನಡ' }, en: { rec: 'en-IN', tts: 'en-IN', name: 'English' } };
+export const phrasesFor = (lang) => (lang === 'kn' ? PHRASES_KN : lang === 'en' ? PHRASES_EN : PHRASES_HI);
 
 const catHi = (c, lex) => lex.categories[c]?.hi || c;
 const catKn = (c, lex) => lex.categories[c]?.kn || catHi(c, lex);
 const catLat = (c, lex) => lex.categories[c]?.label || c;
 const kn = (lang) => lang === 'kn';
+const en = (lang) => lang === 'en';
+const CAT_EN = { hamali: 'loading', kanta: 'weighbridge', diesel: 'diesel', toll: 'toll', khana: 'food', puncture: 'puncture', parking: 'parking', repair: 'repair', checkpost: 'check-post', other: 'other' };
+const catEn = (c) => CAT_EN[c] || c;
 
 function itemWords(items, lex, lang) {
+  if (en(lang)) {
+    const t = items.map((i) => `${catEn(i.category)} ${fmt(i.amount)}${i.payment === 'cash' ? ' cash' : ''}`).join(', ');
+    return { text: t, speech: t };
+  }
   return {
     text: items.map((i) => `${catLat(i.category, lex).toLowerCase()} ${fmt(i.amount)}${i.payment === 'cash' ? ' cash' : ''}`).join(', '),
     speech: items.map((i) => `${kn(lang) ? catKn(i.category, lex) : catHi(i.category, lex)} ${fmt(i.amount)}${i.payment === 'cash' ? (kn(lang) ? ' ಕ್ಯಾಶ್' : ' कैश') : ''}`).join(', '),
@@ -488,6 +532,7 @@ function itemWords(items, lex, lang) {
 
 export function phraseSaved(items, lex, more = true, lang = 'hi') {
   const w = itemWords(items, lex, lang);
+  if (en(lang)) return en1(`Saved: ${w.text}.${more ? ' Anything else?' : ''}`);
   if (kn(lang)) return { text: `Baredukonde: ${w.text}.${more ? ' Innenaadru?' : ''}`, speech: `ಬರೆದುಕೊಂಡೆ: ${w.speech}.${more ? ' ಇನ್ನೇನಾದ್ರೂ?' : ''}` };
   return {
     text: `Likh liya: ${w.text}.${more ? ' Aur kuch?' : ''}`,
@@ -496,6 +541,7 @@ export function phraseSaved(items, lex, more = true, lang = 'hi') {
 }
 
 export function phraseSummary(count, balance, lang = 'hi') {
+  if (en(lang)) return en1(`${count} ${count === 1 ? 'expense' : 'expenses'} saved. ${fmt(balance)} left in the advance.`);
   if (kn(lang)) return { text: `${count} kharchu barede. Advance-nalli ${fmt(balance)} ulidide.`, speech: `${count} ಖರ್ಚು ಬರೆದೆ. ಅಡ್ವಾನ್ಸ್‌ನಲ್ಲಿ ${fmt(balance)} ಉಳಿದಿದೆ.` };
   const lat = COUNT_LAT[count] || `${count} cheezein likhi`;
   const dev = COUNT_DEV[count] || `${count} चीज़ें लिखीं`;
@@ -503,41 +549,52 @@ export function phraseSummary(count, balance, lang = 'hi') {
 }
 
 export function phraseAskAmount(category, lex, lang = 'hi') {
+  if (en(lang)) return en1(`How much for ${catEn(category)}?`);
   if (kn(lang)) return { text: `${catLat(category, lex)}: eshtu kottri?`, speech: `${catKn(category, lex)}: ಎಷ್ಟು ಕೊಟ್ರಿ?` };
   return { text: `${catLat(category, lex)} ka kitna diya?`, speech: `${catHi(category, lex)} का कितना दिया?` };
 }
 
 export function phraseConfirmAmount(amount, lang = 'hi') {
+  if (en(lang)) return en1(`${fmt(amount)}? Are you sure?`);
   if (kn(lang)) return { text: `${fmt(amount)}? Pakka-na?`, speech: `${fmt(amount)}? ಪಕ್ಕಾ ನಾ?` };
   return { text: `${fmt(amount)}? Pakka?`, speech: `${fmt(amount)}? पक्का?` };
 }
 
 export function phraseChoose(options, lang = 'hi') {
+  if (en(lang)) return en1(`${fmt(options[0])} or ${fmt(options[1])}?`);
   if (kn(lang)) return { text: `${fmt(options[0])} athavaa ${fmt(options[1])}?`, speech: `${fmt(options[0])} ಅಥವಾ ${fmt(options[1])}?` };
   return { text: `${fmt(options[0])} ya ${fmt(options[1])}?`, speech: `${fmt(options[0])} या ${fmt(options[1])}?` };
 }
 
 export function phraseChanged(item, lex, lang = 'hi') {
+  if (en(lang)) return en1(`Changed to ${catEn(item.category)} ${fmt(item.amount)}.`);
   if (kn(lang)) return { text: `${catLat(item.category, lex)} ${fmt(item.amount)} maadide.`, speech: `${catKn(item.category, lex)} ${fmt(item.amount)} ಮಾಡಿದೆ.` };
   return { text: `${catLat(item.category, lex)} ${fmt(item.amount)} kar diya.`, speech: `${catHi(item.category, lex)} ${fmt(item.amount)} कर दिया।` };
 }
 
 export function phraseAskDelete(entry, lex, lang = 'hi') {
+  if (en(lang)) return en1(`Delete ${catEn(entry.category)} ${fmt(entry.amount)}?`);
   if (kn(lang)) return { text: `${catLat(entry.category, lex)} ${fmt(entry.amount)} tegedu haakalaa?`, speech: `${catKn(entry.category, lex)} ${fmt(entry.amount)} ತೆಗೆದು ಹಾಕಲಾ?` };
   return { text: `${catLat(entry.category, lex)} ${fmt(entry.amount)} hataun?`, speech: `${catHi(entry.category, lex)} ${fmt(entry.amount)} हटाऊं?` };
 }
 
 export function phraseBalance(balance, lang = 'hi') {
+  if (en(lang)) return en1(`${fmt(balance)} left in the advance.`);
   if (kn(lang)) return { text: `Advance-nalli ${fmt(balance)} ulidide.`, speech: `ಅಡ್ವಾನ್ಸ್‌ನಲ್ಲಿ ${fmt(balance)} ಉಳಿದಿದೆ.` };
   return { text: `Advance mein ${fmt(balance)} bache.`, speech: `एडवांस में ${fmt(balance)} बचे।` };
 }
 
 export function phraseToday(spent, lang = 'hi') {
+  if (en(lang)) return en1(`You spent ${fmt(spent)} today.`);
   if (kn(lang)) return { text: `Ivattina kharchu ${fmt(spent)}.`, speech: `ಇವತ್ತಿನ ಖರ್ಚು ${fmt(spent)}.` };
   return { text: `Aaj ka kharcha ${fmt(spent)}.`, speech: `आज का खर्चा ${fmt(spent)}।` };
 }
 
 export function phraseSettlement(s, lang = 'hi') {
+  if (en(lang)) {
+    const tail = s.toReturn >= 0 ? `${fmt(s.toReturn)} goes back to the owner.` : `The owner owes you ${fmt(-s.toReturn)}.`;
+    return en1(`Total spent ${fmt(s.spent)}. Advance ${fmt(s.advance)}. ${tail} Is that right?`);
+  }
   if (kn(lang)) {
     const tail = s.toReturn >= 0
       ? { text: `${fmt(s.toReturn)} owner-ge vaapas.`, speech: `${fmt(s.toReturn)} ಓನರ್‌ಗೆ ವಾಪಸ್.` }
@@ -557,11 +614,13 @@ export function phraseSettlement(s, lang = 'hi') {
 }
 
 export function phraseRequestSent(amount, lang = 'hi') {
+  if (en(lang)) return en1(`Asked the owner for ${fmt(amount)}. I'll tell you when it's approved.`);
   if (kn(lang)) return { text: `Owner-ge ${fmt(amount)} request kaliside. Okay aadre heltini.`, speech: `ಓನರ್‌ಗೆ ${fmt(amount)} ರಿಕ್ವೆಸ್ಟ್ ಕಳಿಸಿದೆ. ಓಕೆ ಆದ್ರೆ ಹೇಳ್ತೀನಿ.` };
   return { text: `Owner ko ${fmt(amount)} ki maang bhej di. Manzoor hote hi bataunga.`, speech: `ओनर को ${fmt(amount)} की मांग भेज दी। मंज़ूर होते ही बताऊंगा।` };
 }
 
 export function phraseRequestApproved(amount, balance, lang = 'hi') {
+  if (en(lang)) return en1(`The owner sent ${fmt(amount)}. ${fmt(balance)} left in the advance.`);
   if (kn(lang)) return { text: `Owner ${fmt(amount)} kalisidru. Advance-nalli ${fmt(balance)} ulidide.`, speech: `ಓನರ್ ${fmt(amount)} ಕಳಿಸಿದ್ರು. ಅಡ್ವಾನ್ಸ್‌ನಲ್ಲಿ ${fmt(balance)} ಉಳಿದಿದೆ.` };
   return { text: `Owner ne ${fmt(amount)} bhej diye. Advance mein ${fmt(balance)} bache.`, speech: `ओनर ने ${fmt(amount)} भेज दिए। एडवांस में ${fmt(balance)} बचे।` };
 }
