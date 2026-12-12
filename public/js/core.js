@@ -136,15 +136,16 @@ function numberAt(tokens, i, N) {
   const mult = (t) => N.multipliers[t] ?? (t === 'k' ? 1000 : undefined);
   const isNumTok = (t) => t != null && (/^\d+(\.\d+)?$/.test(t) || N.units[t] != null || N.fractions[t] != null ||
     mult(t) != null || (N.ambiguousUnits[t] != null));
-  let j = i, total = 0, cur = 0, prefix = 0, any = false, enOne = false;
+  let j = i, total = 0, cur = 0, prefix = 0, any = false, enOne = false, digits = false;
   while (j < tokens.length) {
     const t = tokens[j];
     const nxt = tokens[j + 1];
     if (N.prefixes[t] != null && isNumTok(nxt)) { prefix = N.prefixes[t]; j++; continue; }
     if (N.fractions[t] != null) { if (cur > 0) break; cur = N.fractions[t]; any = true; j++; continue; }
-    if (/^\d+(\.\d+)?$/.test(t)) { if (cur > 0) break; cur = Number(t); any = true; j++; continue; }
+    if (/^\d+(\.\d+)?$/.test(t)) { if (cur > 0) break; cur = Number(t); any = true; digits = true; j++; continue; }
     const unit = N.units[t] ?? (N.ambiguousUnits[t] != null && mult(nxt) != null ? N.ambiguousUnits[t] : undefined);
     if (unit != null) {
+      if (digits) break; // the recogniser already wrote the number in digits: "300 one tea 30" is 300, then a count
       if (enOne && unit >= 10 && unit < 100) { cur = cur * 100 + unit; enOne = false; j++; continue; } // Indian English "one fifty" = 150
       const onesAfterTens = cur >= 20 && cur % 10 === 0 && unit < 10; // "twenty five"
       const tensAfterHundreds = cur >= 100 && cur % 100 === 0 && unit < 100; // Kannada "naanoora tombattu" = 490

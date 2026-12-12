@@ -8,7 +8,7 @@ const lex = JSON.parse(fs.readFileSync(new URL('../public/lexicon.json', import.
 // [utterance, expected "category amount, ..." or "intent:<control>"]
 const cases = [
  // Hinglish / Hindi, off-script
- ['puncture 300', 'puncture 300'], ['tyre puncture ke 300 diye', 'puncture 300'], ['police ko 200 diye', 'checkpost 200'],
+ ['puncture 300', 'puncture 300'], ['puncture 300 one tea 30', 'puncture 300, khana 30'], ['Puncture 300, one tea 30.', 'puncture 300, khana 30'], ['tyre puncture ke 300 diye', 'puncture 300'], ['police ko 200 diye', 'checkpost 200'],
  ['parking 100', 'parking 100'], ['parking ke sau rupaye', 'parking 100'], ['khana 250', 'khana 250'], ['lunch 180', 'khana 180'],
  ['chai pani 40', 'khana 40'], ['diesel 5000', 'diesel 5000'], ['diesel paanch hazaar', 'diesel 5000'], ['diesel dedh hazaar', 'diesel 1500'],
  ['repair 1200', 'repair 1200'], ['mechanic ko 700', 'repair 700'], ['toll 350', 'toll 350'], ['toll cash 490', 'toll 490'],
