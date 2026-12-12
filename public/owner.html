@@ -5,18 +5,30 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SafarBol · Owner</title>
 <link rel="icon" href="favicon.svg">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#06080d">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="owner">
 <div class="wrap owner-wrap">
   <header class="top">
-    <div>
-      <span class="brand">Safar<b>Bol</b></span> <span class="muted">· Owner</span>
-      <h1 id="trip-title">…</h1>
-      <div id="trip-meta"></div>
-    </div>
+    <div><span class="brand">Safar<b>Bol</b></span> <span class="muted">· Owner · Gupta Roadways</span></div>
     <span id="mode"></span>
   </header>
+
+  <section class="fleet" aria-label="Your fleet">
+    <div class="fleet-kpis" id="fleet-kpis"></div>
+    <div class="fleet-body">
+      <figure class="fleet-map" id="fleet-map" aria-label="Map of your trucks"></figure>
+      <ul class="trucks" id="trucks"></ul>
+    </div>
+  </section>
+
+  <div class="truck-head">
+    <div><h1 id="trip-title">…</h1><div id="trip-meta"></div></div>
+    <p id="sample-note" class="sample-note" hidden>Sample truck for the demo, read-only. The live truck is <button id="go-live">MH-04-AB-1234</button>.</p>
+  </div>
 
   <section class="kpis">
     <div class="kpi"><small>Advance</small><b id="k-advance">₹0</b><small id="k-advance-note"></small></div>

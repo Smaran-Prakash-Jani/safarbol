@@ -261,3 +261,70 @@ button.mic:focus-visible { outline: 3px solid var(--amber); outline-offset: 4px;
 [data-state="off"] button.mic, [data-state="idle"] button.mic { box-shadow: 0 0 0 0 rgba(245,165,36,.5); animation: tap-hint 2.4s ease-out infinite; }
 @keyframes tap-hint { 0% { box-shadow: 0 0 0 0 rgba(245,165,36,.45); } 70% { box-shadow: 0 0 0 14px rgba(245,165,36,0); } 100% { box-shadow: 0 0 0 0 rgba(245,165,36,0); } }
 @media (prefers-reduced-motion: reduce) { [data-state] button.mic { animation: none; } }
+
+/* ---------- owner: the fleet ---------- */
+.fleet { background: #0b1120; color: #e6e9f0; border-radius: 22px; padding: 18px; margin-bottom: 22px; box-shadow: 0 24px 60px -28px rgba(11, 17, 32, .55); }
+.fleet-kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 14px; }
+.fleet-kpis > div { background: #121a2e; border: 1px solid #1e2942; border-radius: 14px; padding: 12px 14px; }
+.fleet-kpis small { display: block; color: #8b96ad; font-size: 12px; letter-spacing: .01em; }
+.fleet-kpis b { display: block; font-size: 24px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.fleet-kpis b i { font-style: normal; font-size: 13px; color: #8b96ad; font-weight: 600; }
+.fleet-kpis .bad b { color: #ff7a6b; }
+.fleet-kpis .wait b { color: #ffc24b; }
+.fleet-body { display: grid; grid-template-columns: 270px 1fr; gap: 14px; align-items: start; }
+.fleet-map { margin: 0; background: radial-gradient(120% 80% at 50% 0%, #17223d 0, #0d1426 70%); border: 1px solid #1e2942; border-radius: 16px; padding: 10px 10px 8px; }
+.fleet-map svg { width: 100%; height: auto; display: block; max-height: 470px; }
+.fleet-map .grid line { stroke: #1c2742; stroke-width: .6; }
+.fleet-map .froute { cursor: pointer; }
+.fleet-map .plan { fill: none; stroke: #33415f; stroke-width: 1.6; stroke-dasharray: 3 3; }
+.fleet-map .done { fill: none; stroke: #6f7ea0; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.fleet-map .tdot { fill: #c9d2e6; stroke: #0b1120; stroke-width: 1.5; }
+.fleet-map .thalo { fill: #c9d2e6; opacity: .12; }
+.fleet-map .froute.bad .tdot { fill: #ff7a6b; }
+.fleet-map .froute.wait .tdot { fill: #ffc24b; }
+.fleet-map .froute.live .done { stroke: #3ee6b5; }
+.fleet-map .froute.live .tdot { fill: #3ee6b5; }
+.fleet-map .froute.live .thalo { fill: #3ee6b5; opacity: .25; animation: fleetPulse 1.8s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.fleet-map .froute.sel .plan { stroke: #8a6a2a; }
+.fleet-map .froute.sel .done { stroke: #ffb224; stroke-width: 3; }
+.fleet-map .froute.sel .tdot { r: 6; }
+@keyframes fleetPulse { from { transform: scale(.6); opacity: .45; } to { transform: scale(2); opacity: 0; } }
+.fleet-map .city circle { fill: #8b96ad; }
+.fleet-map .city text { fill: #b7c0d3; font-size: 9.5px; font-weight: 600; paint-order: stroke; stroke: #0d1426; stroke-width: 3px; }
+.fleet-map figcaption { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11px; color: #8b96ad; padding: 6px 4px 0; }
+.fleet-map figcaption .k { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #c9d2e6; margin-right: 5px; vertical-align: 0; }
+.fleet-map figcaption .k.live { background: #3ee6b5; }
+.trucks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.truck { width: 100%; text-align: left; background: #121a2e; color: inherit; border: 1px solid #1e2942; border-radius: 14px; padding: 12px 14px; display: grid; gap: 4px; transition: border-color .2s, background .2s, transform .2s; }
+.truck:hover { border-color: #34446a; transform: translateY(-1px); }
+.truck.on { border-color: #ffb224; background: #18203a; box-shadow: 0 0 0 1px #ffb224 inset; }
+.t-top { display: flex; align-items: center; gap: 8px; }
+.plate { font-family: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, monospace; font-size: 14px; letter-spacing: .04em; background: #f4f1e8; color: #111827; border-radius: 6px; padding: 2px 7px; font-weight: 700; }
+.live-dot { font-size: 11px; font-weight: 800; color: #3ee6b5; text-transform: uppercase; letter-spacing: .08em; }
+.live-dot::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #3ee6b5; margin-right: 5px; box-shadow: 0 0 0 0 rgba(62, 230, 181, .6); animation: livePing 1.6s infinite; }
+@keyframes livePing { 70% { box-shadow: 0 0 0 7px rgba(62, 230, 181, 0); } 100% { box-shadow: 0 0 0 0 rgba(62, 230, 181, 0); } }
+.lang { margin-left: auto; font-size: 12px; color: #8b96ad; }
+.t-route { font-size: 14px; font-weight: 600; color: #e6e9f0; }
+.t-where { font-size: 12.5px; color: #8b96ad; }
+.t-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; font-size: 12.5px; }
+.state { font-weight: 700; border-radius: 999px; padding: 3px 9px; }
+.state.ok { color: #3ee6b5; background: rgba(62, 230, 181, .1); }
+.state.bad { color: #ff7a6b; background: rgba(255, 122, 107, .12); }
+.state.wait { color: #ffc24b; background: rgba(255, 194, 75, .12); }
+.t-left { color: #b7c0d3; font-variant-numeric: tabular-nums; }
+.truck-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 14px; }
+.sample-note { margin: 0; font-size: 13px; color: var(--amber-ink); background: #fff4dc; border: 1px solid #f5d79a; border-radius: 10px; padding: 8px 12px; }
+.sample-note button { border: 0; background: none; color: inherit; font-weight: 800; text-decoration: underline; padding: 0; }
+body.viewing-sample #mode { color: var(--amber-ink); background: #fff4dc; }
+body.viewing-sample #mode::before { content: "◌ "; }
+@media (max-width: 1080px) { .fleet-kpis { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 860px) { .fleet-body { grid-template-columns: 1fr; } .fleet-map svg { max-height: 360px; } }
+@media (max-width: 560px) { .trucks { grid-template-columns: 1fr; } .fleet-kpis { grid-template-columns: repeat(2, 1fr); } }
+/* inside the demo page the owner panel is small: keep the fleet to one scrolling row */
+body.embed .fleet { padding: 10px; margin-bottom: 14px; border-radius: 16px; }
+body.embed .fleet-kpis, body.embed .fleet-map { display: none; }
+body.embed .fleet-body { display: block; }
+body.embed .trucks { display: flex; overflow-x: auto; gap: 8px; scrollbar-width: thin; }
+body.embed .trucks li { flex: 0 0 230px; }
+body.embed .truck { padding: 9px 11px; }
+body.embed .t-where { display: none; }

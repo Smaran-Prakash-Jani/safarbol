@@ -3,12 +3,15 @@
 import { summarize, settlement, answerQuestion, parseUtterance, rupees, fmt, clock, dieselCheck, tripSummaryText, upiLink, isKannada } from './core.js';
 import { createStore, loadLexicon } from './store.js';
 import { speak, listen, canListen } from './voice.js';
+import { fleetRows, sampleState, CITIES, MAP_W, MAP_H, project } from './fleet.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 if (new URLSearchParams(location.search).has('embed')) document.body.classList.add('embed');
 
 let lex, store, st = null;
+let liveSt = null;
+let viewing = 'live'; // which truck the detail panel shows: 'live' or a sample truck's id
 const seen = new Set();
 let first = true;
 let highlight = new Set();
@@ -16,13 +19,96 @@ let hlTimer = null;
 const ui = new BroadcastChannel('safarbol-ui');
 
 async function refresh() {
-  st = await store.load();
+  liveSt = await store.load();
+  st = viewing === 'live' ? liveSt : sampleState(viewing, lex);
   render();
+  renderFleet();
+}
+
+function select(id) {
+  if (id === viewing) return;
+  viewing = id;
+  first = true;
+  seen.clear();
+  st = id === 'live' ? liveSt : sampleState(id, lex);
+  render();
+  renderFleet();
+  $('.truck-head').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+// ---------- the fleet: every truck, the map, and what needs the owner ----------
+const LANG = { 'hi-IN': 'हिंदी', 'kn-IN': 'ಕನ್ನಡ', 'en-IN': 'English' };
+const VIA = { live: ['Nashik', 'Dhule'] };
+const liveProgress = (s) => (s.trip.status !== 'running' ? 1 : Math.min(0.92, 0.03 + s.stops.length * 0.15));
+const routePts = (r) => [r.trip.origin, ...(VIA[r.id] || []), r.trip.destination].map((c) => project(CITIES[c]));
+function along(pts, t) {
+  const seg = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
+  let d = seg.reduce((a, b) => a + b, 0) * Math.max(0, Math.min(1, t));
+  const done = [pts[0]];
+  for (let i = 0; i < seg.length; i++) {
+    if (d <= seg[i]) { const k = seg[i] ? d / seg[i] : 0; const p = [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k]; done.push(p); return { at: p, done }; }
+    d -= seg[i]; done.push(pts[i + 1]);
+  }
+  return { at: pts[pts.length - 1], done };
+}
+const poly = (pts) => pts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ');
+
+function renderFleet() {
+  const rows = fleetRows(liveSt, lex, liveProgress(liveSt));
+  const onRoad = rows.filter((r) => r.trip.status === 'running').length;
+  const cash = rows.reduce((t, r) => t + Math.max(0, r.sum.balance), 0);
+  const spent = rows.reduce((t, r) => t + r.sum.spent, 0);
+  const stake = rows.reduce((t, r) => t + r.atStake, 0);
+  const waiting = rows.reduce((t, r) => t + r.pending.length + (r.settling ? 1 : 0), 0);
+  $('#fleet-kpis').innerHTML = `
+    <div><small>Trucks on the road</small><b>${onRoad}<i> of ${rows.length}</i></b></div>
+    <div><small>Cash with drivers</small><b>${rupees(cash)}</b></div>
+    <div><small>Spent on open trips</small><b>${rupees(spent)}</b></div>
+    <div class="${stake ? 'bad' : ''}"><small>Money at stake in flags</small><b>${rupees(stake)}</b></div>
+    <div class="${waiting ? 'wait' : ''}"><small>Waiting for you</small><b>${waiting}<i> ${waiting === 1 ? 'decision' : 'decisions'}</i></b></div>`;
+
+  $('#trucks').innerHTML = rows.map((r) => {
+    const state = r.settling ? 'Trip over: settle' : r.pending.length ? `Asks ${rupees(r.pending[0].amount)}` : r.flags.length ? `${r.flags.length} flag${r.flags.length > 1 ? 's' : ''}${r.atStake ? ' · ' + rupees(r.atStake) : ''}` : 'All clear';
+    const cls = r.settling || r.pending.length ? 'wait' : r.flags.length ? 'bad' : 'ok';
+    return `<li><button class="truck${r.id === viewing ? ' on' : ''}" data-truck="${r.id}">
+      <span class="t-top"><b class="plate">${esc(r.trip.truck)}</b>${r.live ? '<span class="live-dot">Live</span>' : ''}<span class="lang">${LANG[r.lang]}</span></span>
+      <span class="t-route">${esc(r.trip.driver)} · ${esc(r.trip.origin)} → ${esc(r.trip.destination)}</span>
+      <span class="t-where">${esc(r.where)}</span>
+      <span class="t-foot"><span class="state ${cls}">${state}</span><span class="t-left">${r.sum.balance >= 0 ? rupees(r.sum.balance) + ' left' : 'Over by ' + rupees(-r.sum.balance)}</span></span>
+    </button></li>`;
+  }).join('');
+
+  const cities = new Set(rows.flatMap((r) => [r.trip.origin, r.trip.destination]));
+  const grid = [];
+  for (let lat = 14; lat <= 28; lat += 2) { const [, y] = project([lat, 72]); grid.push(`<line x1="0" x2="${MAP_W}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}"/>`); }
+  for (let lon = 72; lon <= 80; lon += 2) { const [x] = project([20, lon]); grid.push(`<line y1="0" y2="${MAP_H}" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}"/>`); }
+  const LEFT = new Set(['Mumbai']);
+  const routes = rows.map((r) => {
+    const pts = routePts(r);
+    const { at, done } = along(pts, r.progress);
+    const cls = `${r.id === viewing ? 'sel' : ''} ${r.live ? 'live' : ''} ${r.settling || r.pending.length ? 'wait' : r.flags.length ? 'bad' : ''}`;
+    return `<g class="froute ${cls}" data-truck="${r.id}">
+      <polyline class="plan" points="${poly(pts)}"/><polyline class="done" points="${poly(done)}"/>
+      <circle class="thalo" cx="${at[0].toFixed(1)}" cy="${at[1].toFixed(1)}" r="9"/><circle class="tdot" cx="${at[0].toFixed(1)}" cy="${at[1].toFixed(1)}" r="4.5"/>
+      <title>${esc(r.trip.truck)} · ${esc(r.trip.driver)} · ${esc(r.where)}</title></g>`;
+  }).join('');
+  const labels = [...cities].map((c) => {
+    const [x, y] = project(CITIES[c]);
+    const left = LEFT.has(c);
+    return `<g class="city"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2"/><text x="${(x + (left ? -6 : 6)).toFixed(1)}" y="${(y + (c === 'Mumbai' ? 9 : c === 'Bhiwandi' ? -4 : 3.5)).toFixed(1)}" text-anchor="${left ? 'end' : 'start'}">${c}</text></g>`;
+  }).join('');
+  $('#fleet-map').innerHTML = `<svg viewBox="0 0 ${MAP_W} ${MAP_H}" role="img" aria-label="Where each truck is on its route"><g class="grid">${grid.join('')}</g>${routes}${labels}</svg>
+    <figcaption><span><i class="k live"></i>Live truck</span><span><i class="k"></i>Sample trucks</span><span>Tap a truck</span></figcaption>`;
+
+  document.querySelectorAll('[data-truck]').forEach((b) => (b.onclick = () => select(b.dataset.truck)));
 }
 
 function render() {
   const { trip, entries, stops } = st;
   const flags = st.flags || [];
+  const ro = viewing !== 'live';
+  $('#sample-note').hidden = !ro;
+  document.body.classList.toggle('viewing-sample', ro);
   const sum = summarize(trip, entries);
   $('#trip-title').textContent = `${trip.origin} → ${trip.destination}`;
   $('#trip-meta').textContent = `${trip.truck} · Driver ${trip.driver} · ${trip.owner}`;
@@ -33,7 +119,7 @@ function render() {
   const asked = stops.length;
   const answered = stops.filter((s) => s.answered !== 'pending' && s.answered !== 'not_answered').length;
   $('#k-stops').textContent = asked ? `${answered} / ${asked}` : '0';
-  $('#mode').textContent = store.mode === 'server' ? 'Live · server + SQLite' : 'Live · browser-only demo';
+  $('#mode').textContent = ro ? 'Sample truck · read-only' : store.mode === 'server' ? 'Live · server + SQLite' : 'Live · browser-only demo';
 
   // category totals
   const cats = Object.entries(sum.byCategory).sort((a, b) => b[1] - a[1]);
@@ -66,9 +152,11 @@ function render() {
   for (const r of reqs) seenReq.add(r.id);
   $('#requests').innerHTML = reqs.length ? reqs.map((r) => `
     <li class="req ${r.status}">
-      <div class="req-top"><b>${rupees(r.amount)}</b><span class="muted">${clock(r.created_at)}${r.place ? ' · ' + esc(r.place) : ''}</span>${r.audio_path ? `<button class="play" data-rid="${r.id}" aria-label="Play the driver's voice">▶</button>` : ''}</div>
+      <div class="req-top"><b>${rupees(r.amount)}</b><span class="muted">${clock(r.created_at)}${r.place ? ' · ' + esc(r.place) : ''}</span>${r.audio_path || ro ? `<button class="play" data-rid="${r.id}" aria-label="Play the driver's voice">▶</button>` : ''}</div>
       ${r.transcript ? `<div class="said">“${esc(r.transcript)}”</div>` : ''}
-      ${r.status === 'pending'
+      ${r.status === 'pending' && ro
+        ? '<p class="muted">Waiting for the owner. Open the live truck to approve by voice.</p>'
+        : r.status === 'pending'
         ? `<div class="req-actions"><button class="btn primary" data-approve="${r.id}">Approve</button><button class="btn ghost" data-decline="${r.id}">Not now</button><span class="muted">or tap the mic and say <q>manzoor</q></span></div>`
         : r.status === 'approved'
           ? `<p class="ok">✓ Approved at ${clock(r.decided_at)}. The driver heard it.</p>
@@ -95,7 +183,7 @@ function render() {
       <dt>${s.toReturn >= 0 ? 'Driver returns' : 'You pay driver'}</dt><dd class="big">${rupees(Math.abs(s.toReturn))}</dd></dl>
       <p class="ok">✓ Driver confirmed by voice at ${clock(trip.driver_confirmed_at)}</p>
       ${trip.status === 'settled' ? `<p class="ok">✓ You approved at ${clock(trip.owner_approved_at)}</p>`
-        : '<button id="approve" class="btn primary">Approve settlement</button><p class="muted">or tap the mic and say <q>manzoor</q></p>'}
+        : ro ? '<p class="muted">Ready for your approval (sample truck).</p>' : '<button id="approve" class="btn primary">Approve settlement</button><p class="muted">or tap the mic and say <q>manzoor</q></p>'}
       <a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(tripSummaryText(st, lex))}">Share summary on WhatsApp</a>`;
     $('#approve') && ($('#approve').onclick = approve);
   }
@@ -112,7 +200,7 @@ function render() {
       <td><span class="chip ${e.category}">${esc(lex.categories[e.category]?.label || e.category)}</span>${e.payment === 'cash' ? ' <span class="chip warn">cash</span>' : ''}${e.note === 'Phone call' ? ' <span class="chip call">📞 call</span>' : ''}${isKannada(e.transcript) ? ' <span class="chip lang">ಕನ್ನಡ</span>' : ''}</td>
       <td class="amt">${e.amount != null ? rupees(e.amount) : '<em>voice note</em>'}</td>
       <td class="said">${e.transcript ? `“${esc(e.transcript)}”` : e.note && e.note !== 'Phone call' ? esc(e.note) : ''}${e.status === 'pending' ? ' <em>(waiting for network)</em>' : ''}</td>
-      <td>${e.audio_path ? `<button class="play" data-id="${e.id}" aria-label="Play the driver's voice">▶</button>` : ''}</td>
+      <td>${e.audio_path || e.tts ? `<button class="play" data-id="${e.id}" aria-label="Play the driver's voice">▶</button>` : ''}</td>
     </tr>`;
   }).join('') : '<tr><td colspan="6" class="empty">Waiting for the driver. Start the demo trip on the driver screen.</td></tr>';
   for (const e of rows) seen.add(e.id);
@@ -122,6 +210,7 @@ function render() {
 const seenReq = new Set();
 
 async function decide(id, approve) {
+  if (viewing !== 'live') return;
   const r = (st.requests || []).find((x) => x.id === id);
   await store.decideRequest(id, approve);
   await refresh();
@@ -131,6 +220,13 @@ async function decide(id, approve) {
 let player = null;
 async function play(btn) {
   const e = btn.dataset.rid ? (st.requests || []).find((x) => String(x.id) === btn.dataset.rid) : st.entries.find((x) => String(x.id) === btn.dataset.id);
+  if (e && !e.audio_path && e.transcript) { // sample trucks: no recorded clip, so the phone reads the driver's words
+    if (player) player.pause();
+    btn.textContent = '■';
+    await speak(e.transcript, { lang: isKannada(e.transcript) ? 'kn-IN' : st.lang || 'hi-IN' });
+    btn.textContent = '▶';
+    return;
+  }
   const url = e && (await store.audioUrl(e));
   if (!url) return;
   if (player) player.pause();
@@ -141,6 +237,7 @@ async function play(btn) {
 }
 
 async function approve() {
+  if (viewing !== 'live') return;
   await store.approve();
   await refresh();
   await speak('मंज़ूर। हिसाब पूरा हुआ।');
@@ -172,6 +269,10 @@ async function ask() {
   const q = r.alternatives[0].text;
   $('#question').textContent = `“${q}”`;
   const approving = r.alternatives.some((a) => parseUtterance(a.text, lex).has.approve);
+  if (approving && viewing !== 'live') {
+    $('#answer').textContent = 'This is a sample truck. Open the live truck to approve.';
+    return;
+  }
   const pendingReq = (st.requests || []).find((x) => x.status === 'pending');
   if (pendingReq && approving) {
     $('#answer').textContent = `Approved ${rupees(pendingReq.amount)} for ${st.trip.driver}.`;
@@ -205,6 +306,7 @@ async function boot() {
     lightUp(a.highlight);
     speak(a.speech, { lang: a.lang });
   }));
+  $('#go-live').onclick = () => select('live');
   $('#reset').onclick = async () => { if (confirmReset()) { await store.reset(); location.reload(); } };
 }
 function confirmReset() {
