@@ -651,7 +651,7 @@ function makeWorld() {
       const bw = new THREE.Mesh(B(0.82, 0.6, 2.42), emis(0xffd9a0, 1.6)); bw.position.set(x, 1.9, 2.5); g.add(bw);
     }
     const beam = new THREE.Mesh(B(22.8, 1.3, 1.3), poleM); beam.position.set(6.85, 7.6, 0); g.add(beam);
-    const strip = new THREE.Mesh(B(22.8, 0.12, 1.32), emis(0xffb627, 4)); strip.position.set(6.85, 6.92, 0); g.add(strip);
+    const strip = new THREE.Mesh(B(22.7, 0.12, 1.34), emis(0xffb627, 4)); strip.position.set(6.85, 6.9, 0); g.add(strip);
     const t = signTex(2048, 112, (c, w, h) => {
       c.fillStyle = '#0d0f14'; c.fillRect(0, 0, w, h); c.textBaseline = 'middle';
       c.fillStyle = '#ffb627'; c.font = '800 62px "Inter Tight", sans-serif'; c.fillText('GHOTI TOLL PLAZA', 40, 58);
@@ -667,8 +667,8 @@ function makeWorld() {
     const g = new THREE.Group(); g.position.set(-14.5, 0, z);
     const drive = new THREE.Mesh(new THREE.PlaneGeometry(11, 16), new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.95 })); drive.rotation.x = -Math.PI / 2; drive.position.set(6, 0.004, 0); g.add(drive);
     const canopy = new THREE.Mesh(B(13, 0.8, 10), poleM); canopy.position.y = 5.6; g.add(canopy);
-    const under = new THREE.Mesh(new THREE.PlaneGeometry(12.6, 9.6), emis(0xf4f7ff, 2.0)); under.rotation.x = Math.PI / 2; under.position.y = 5.19; g.add(under);
-    const band = new THREE.Mesh(B(13.04, 0.36, 10.04), emis(withRest ? 0x5ab8ff : MINT, 2.6)); band.position.y = 5.82; g.add(band);
+    const under = new THREE.Mesh(new THREE.PlaneGeometry(12.6, 9.6), emis(0xf4f7ff, 2.0)); under.rotation.x = Math.PI / 2; under.position.y = 5.17; g.add(under);
+    const band = new THREE.Mesh(B(13.04, 0.34, 10.04), emis(withRest ? 0x5ab8ff : MINT, 2.6)); band.position.y = 5.8; g.add(band);
     for (const x of [-4.6, 4.6]) for (const pz of [-3.4, 3.4]) { const p = new THREE.Mesh(B(0.32, 5.2, 0.32), poleM); p.position.set(x, 2.6, pz); g.add(p); }
     const dispM = new THREE.MeshStandardMaterial({ color: 0xd9dde3, roughness: 0.4, metalness: 0.2 });
     for (const x of [-3, 3]) {
