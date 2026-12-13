@@ -16,21 +16,21 @@
 <body class="owner">
 <div class="wrap owner-wrap">
   <header class="top">
-    <div><a class="brand" href="./"><img src="favicon.svg" alt="">Safar<b>Bol</b></a> <span class="muted">· Owner · Gupta Roadways</span></div>
+    <div><a class="brand" href="./"><img src="favicon.svg" alt="">Safar<b>Bol</b></a> <span class="muted" id="who">· Owner · Gupta Roadways</span></div>
     <span id="mode"></span>
   </header>
 
   <section class="fleet" aria-label="Your fleet">
     <div class="fleet-kpis" id="fleet-kpis"></div>
     <div class="fleet-body">
-      <figure class="fleet-map" id="fleet-map" aria-label="Map of your trucks"></figure>
+      <figure class="fleet-map" id="fleet-map" aria-label="Map of your vehicles"></figure>
       <ul class="trucks" id="trucks"></ul>
     </div>
   </section>
 
   <div class="truck-head">
     <div><h1 id="trip-title">…</h1><div id="trip-meta"></div></div>
-    <p id="sample-note" class="sample-note" hidden>Sample truck for the demo, read-only. The live truck is <button id="go-live">MH-04-AB-1234</button>.</p>
+    <p id="sample-note" class="sample-note" hidden>Sample <span id="sample-what">truck</span> for the demo, read-only. The live one is <button id="go-live">MH-04-AB-1234</button>.</p>
   </div>
 
   <section class="kpis">
@@ -66,7 +66,7 @@
         </div>
       </section>
       <section class="card"><h2>Flags <span id="flags-count"></span></h2><ul id="flags"></ul></section>
-      <section class="card"><h2>Diesel check</h2><div id="diesel"></div></section>
+      <section class="card"><h2 id="fuel-title">Diesel check</h2><div id="diesel"></div></section>
       <section class="card" id="settle-card"><h2>Settlement</h2><div id="settle"></div></section>
       <section class="card"><h2>By category</h2><ul id="cats"></ul></section>
     </aside>
