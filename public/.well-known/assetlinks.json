@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.vercel.safarbol.twa",
+      "sha256_cert_fingerprints": ["1B:50:28:A5:41:63:F5:4F:F3:E2:F3:D6:14:C0:DA:D8:1F:5B:E1:CF:93:12:8E:21:15:90:45:11:EE:67:FD:44"]
+    }
+  }
+]

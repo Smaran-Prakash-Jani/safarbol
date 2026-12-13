@@ -182,6 +182,7 @@ const PRESETS = {
   next:    { p: [7.5, 1.3, -17],     t: [0, 2.1, -4],       f: 38, dusk: 0.25, v: 16, o: 0.40 },
   market:  { p: [17, 19, 5],         t: [0, 0, -6],         f: 40, dusk: 0.2, v: 14, o: 0.40 },
   risks:   { p: [-4.2, 1.5, 17.5],   t: [0.4, 2.3, 2],      f: 30, dusk: 0.35, v: 12, o: 0.35 },
+  app:     { p: [9.5, 1.4, 9],       t: [-1, 2.4, -1],      f: 34, dusk: 0.45, v: 10, o: 0.30 },
   close:   { p: [27, 2.2, 0.5],      t: [0, -2.6, 0.5],     f: 27, dusk: 1.0, v: 9,  o: 0.10 },
 };
 
@@ -1241,6 +1242,24 @@ function setRoute(p) {
   $$('#rmPins .stop').forEach((g, i) => g.classList.toggle('on', p >= stopAt[i] - 0.004));
 }
 buildRoute();
+
+/* =====================================================================
+   11b. Get the app: the real driver app, live inside a phone
+   ===================================================================== */
+(() => {
+  const dev = $('#gaDevice'), frame = $('#gaFrame'), wake = $('#gaWake');
+  if (!dev || !frame) return;
+  const load = () => { if (!frame.src) frame.src = frame.dataset.src; };
+  new IntersectionObserver((es, o) => { if (es.some((e) => e.isIntersecting)) { load(); o.disconnect(); } }, { rootMargin: '600px 0px' }).observe(dev);
+  wake.addEventListener('click', () => { load(); dev.classList.add('on'); setTimeout(() => { try { frame.focus(); } catch { /* cross-frame */ } }, 650); });
+  if (reduce || matchMedia('(pointer: coarse)').matches) return;
+  const box = dev.parentElement;
+  box.addEventListener('pointermove', (e) => {
+    const r = box.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+    dev.style.setProperty('--ry', (14 - x * 16).toFixed(2) + 'deg'); dev.style.setProperty('--rx', (4 + y * -8).toFixed(2) + 'deg');
+  });
+  box.addEventListener('pointerleave', () => { dev.style.removeProperty('--ry'); dev.style.removeProperty('--rx'); });
+})();
 
 /* =====================================================================
    12. Start

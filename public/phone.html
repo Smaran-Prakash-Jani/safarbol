@@ -54,5 +54,6 @@
   <div class="desk"><iframe src="owner.html?embed" title="Owner dashboard" allow="microphone; autoplay"></iframe></div>
 </div>
 <script type="module" src="js/phone.js"></script>
+<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 </body>
 </html>

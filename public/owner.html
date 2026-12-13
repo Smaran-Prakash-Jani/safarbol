@@ -74,5 +74,6 @@
   <footer><span>Every entry keeps the driver's voice clip: the receipt for spends that never get a bill.</span><button id="reset">Reset demo</button></footer>
 </div>
 <script type="module" src="js/owner.js"></script>
+<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 </body>
 </html>

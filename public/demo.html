@@ -32,5 +32,6 @@
   // demo.html?taps opens the driver screen in tap mode (testing without a microphone)
   if (new URLSearchParams(location.search).has('taps')) document.querySelector('.phone iframe').src = 'driver.html?embed&taps';
 </script>
+<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 </body>
 </html>
