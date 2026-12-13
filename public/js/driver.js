@@ -8,11 +8,21 @@ import {
 } from './core.js';
 import { createStore, loadLexicon } from './store.js';
 import { speak, listen, openMic, recordClip, WakeListener, canListen, canSpeak } from './voice.js';
+import { VEHICLES, getProfile } from './profile.js';
 
 const $ = (s) => document.querySelector(s);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const params = new URLSearchParams(location.search);
 if (params.has('embed')) document.body.classList.add('embed');
+// Inside the one-app shell (app.html): the shell owns the brand, tabs and language
+const isApp = params.has('app');
+if (isApp) document.body.classList.add('app');
+// Who drives what: the app and an onboarded phone follow the profile; demo.html (embed only) stays the truck demo
+const profile = getProfile();
+const useProfile = isApp || (profile.onboarded && !params.has('embed'));
+let vehicle = params.get('vehicle') || (useProfile ? profile.vehicle : 'truck');
+if (!VEHICLES[vehicle]) vehicle = 'truck';
+document.body.dataset.vehicle = vehicle;
 
 let lex, store, st = null;
 let busy = false;
@@ -28,7 +38,7 @@ const ui = new BroadcastChannel('safarbol-ui');
 
 // ---------- language: Hindi (default) or Kannada; everything the driver hears and says follows it ----------
 const LANG_OK = ['hi', 'kn', 'en'];
-let lang = params.get('lang') || localStorage.getItem('safarbol:lang') || 'hi';
+let lang = params.get('lang') || (useProfile ? profile.lang : null) || localStorage.getItem('safarbol:lang') || 'hi';
 if (!LANG_OK.includes(lang)) lang = 'hi';
 const PH = () => phrasesFor(lang);
 const NOTES = {
@@ -64,16 +74,95 @@ const SUGGEST = {
     dhaba: ['Tea 50', 'Wrong', 'Tea 30'], money: ['SafarBol, ask owner for 3000'], end: ['SafarBol, end trip', 'Yes, correct'], gps: ['SafarBol, write this'],
     free: ['Puncture 300', 'Wrong', 'Puncture 250', 'Paid the police 200', 'How much is left?', 'Ask owner for 2000', 'End trip', 'Yes, correct'] },
 };
-const SG = () => SUGGEST[lang];
+// The same banner for a tempo, a cab and an auto: their own stops and their own words (truck uses SUGGEST as is)
+const SUGGEST_V = {
+  tempo: {
+    hi: { start: ['Haan, hamali teen sau, chai chaalis', 'Bas.'], toll: ['Cash 130'], pump: ['Do hazaar'], stop: ['Chai tees', 'Galat', 'Chai bees'],
+      money: ['SafarBol, owner se ek hazaar maango'],
+      free: ['Hamali do sau', 'Galat', 'Hamali dhai sau', 'Parking pachaas', 'Kitna bacha?', 'Owner se ek hazaar maango', 'Trip khatam', 'Haan, sahi hai'] },
+    kn: { start: ['Haudu, hamali munnooru, tea nalavattu', 'Saaku.'], toll: ['Cash 130'], pump: ['Eradu saavira'], stop: ['Tea moovattu', 'Tappu', 'Tea ippattu'],
+      money: ['SafarBol, ondu saavira duddu beku'],
+      free: ['Hamali innooru', 'Tappu', 'Hamali innoora aivattu', 'Parking aivattu', 'Eshtu ulidide?', 'SafarBol, ondu saavira duddu beku', 'Trip mugitu', 'Haudu, sari'] },
+    en: { start: ['Yes, loading 300, tea 40', 'That is all.'], toll: ['Cash 130'], pump: ['Two thousand'], stop: ['Tea 30', 'Wrong', 'Tea 20'],
+      money: ['SafarBol, ask owner for 1000'],
+      free: ['Loading 200', 'Wrong', 'Loading 250', 'Parking 50', 'How much is left?', 'Ask owner for 1000', 'End trip', 'Yes, correct'] },
+  },
+  cab: {
+    hi: { start: ['Car wash do sau', 'Bas.'], pump: ['CNG chaar sau'], toll: ['Cash 230'], stop: ['Parking dedh sau', 'Galat', 'Parking sau'],
+      money: ['SafarBol, owner se do hazaar maango'],
+      free: ['CNG 400', 'Gas bharwaya teen sau', 'Galat', 'Car wash 200', 'Challan 500', 'Parking sau', 'Kitna bacha?', 'Owner se do hazaar maango', 'Trip khatam', 'Haan, sahi hai'] },
+    kn: { start: ['Car wash innooru', 'Saaku.'], pump: ['ಸಿಎನ್‌ಜಿ ನಾನೂರು'], toll: ['Cash 230'], stop: ['Parking nooraivattu', 'Tappu', 'Parking nooru'],
+      money: ['SafarBol, eradu saavira duddu beku'],
+      free: ['ಸಿಎನ್‌ಜಿ ನಾನೂರು', 'Tappu', 'CNG munnooru', 'Car wash innooru', 'Challan ainooru', 'Eshtu ulidide?', 'SafarBol, eradu saavira duddu beku', 'Trip mugitu', 'Haudu, sari'] },
+    en: { start: ['Car wash 200', 'That is all.'], pump: ['CNG 400'], toll: ['Cash 230'], stop: ['Parking 150', 'Wrong', 'Parking 100'],
+      money: ['SafarBol, ask owner for 2000'],
+      free: ['CNG 400', 'Wrong', 'CNG 300', 'Car wash 200', 'Challan 500', 'Parking 100', 'How much is left?', 'Ask owner for 2000', 'End trip', 'Yes, correct'] },
+  },
+  auto: {
+    hi: { start: ['Stand ki parking tees, chai bees', 'Bas.'], pump: ['Gas bharwaya teen sau'], stop: ['Challan paanch sau', 'Galat', 'Challan teen sau'],
+      money: ['SafarBol, owner se paanch sau maango'],
+      free: ['Gas bharwaya teen sau', 'Galat', 'CNG dhai sau', 'Puncture dedh sau', 'Challan paanch sau', 'Chai bees', 'Kitna bacha?', 'Owner se paanch sau maango', 'Trip khatam', 'Haan, sahi hai'] },
+    kn: { start: ['Parking moovattu, tea ippattu', 'Saaku.'], pump: ['CNG munnooru'], stop: ['Challan ainooru', 'Tappu', 'Challan munnooru'],
+      money: ['SafarBol, ainooru duddu beku'],
+      free: ['CNG munnooru', 'Tappu', 'ಸಿಎನ್‌ಜಿ ನಾನೂರು', 'Punchar nooraivattu', 'Challan ainooru', 'Tea ippattu', 'Eshtu ulidide?', 'SafarBol, ainooru duddu beku', 'Trip mugitu', 'Haudu, sari'] },
+    en: { start: ['Parking 30, tea 20', 'That is all.'], pump: ['CNG 300'], stop: ['Challan 500', 'Wrong', 'Challan 300'],
+      money: ['SafarBol, ask owner for 500'],
+      free: ['CNG 300', 'Wrong', 'CNG 250', 'Puncture 150', 'Challan 500', 'Tea 20', 'How much is left?', 'Ask owner for 500', 'End trip', 'Yes, correct'] },
+  },
+};
+const SG = () => ({ ...SUGGEST[lang], ...(SUGGEST_V[vehicle]?.[lang] || {}) });
 
-// ---------- places along the demo route (seed coordinates) ----------
-const POIS = [
-  { id: 'godown', type: 'stop', name: 'Bhiwandi godown', lat: 19.2967, lng: 73.0631 },
-  { id: 'toll1', type: 'toll', name: 'Ghoti toll plaza', lat: 19.7166, lng: 73.6295 },
-  { id: 'pump1', type: 'pump', name: 'Fuel pump, Nashik', lat: 19.9975, lng: 73.7898 },
-  { id: 'dhaba1', type: 'stop', name: 'Dhaba near Dhule', lat: 20.9042, lng: 74.7749 },
-  { id: 'indore', type: 'end', name: 'Indore', lat: 22.7196, lng: 75.8577 },
-];
+// ---------- places along the demo route (seed coordinates), one route per vehicle ----------
+// sg: which suggestion list the banner shows there; dot: where its dot sits on the route bar (truck: in driver.html)
+const ROUTES = {
+  truck: { end: 'Indore', pois: [
+    { id: 'godown', type: 'stop', name: 'Bhiwandi godown', lat: 19.2967, lng: 73.0631, sg: 'godown', title: 'Godown stop' },
+    { id: 'toll1', type: 'toll', name: 'Ghoti toll plaza', lat: 19.7166, lng: 73.6295, sg: 'toll', title: 'Toll plaza' },
+    { id: 'pump1', type: 'pump', name: 'Fuel pump, Nashik', lat: 19.9975, lng: 73.7898, sg: 'pump', title: 'Fuel pump' },
+    { id: 'dhaba1', type: 'stop', name: 'Dhaba near Dhule', lat: 20.9042, lng: 74.7749, sg: 'dhaba', title: 'Dhaba stop: try a correction' },
+    { id: 'indore', type: 'end', name: 'Indore', lat: 22.7196, lng: 75.8577, title: 'Reached Indore' },
+  ] },
+  // a market delivery across Navi Mumbai and Thane
+  tempo: { end: 'Kalyan market', pois: [
+    { id: 'apmc', type: 'stop', name: 'Vashi APMC market', lat: 19.0790, lng: 73.0060, sg: 'start', title: 'Market loading', dot: 0, label: 'Vashi' },
+    { id: 'airoli', type: 'toll', name: 'Airoli toll naka', lat: 19.1560, lng: 72.9930, sg: 'toll', title: 'Toll naka', dot: 22, label: 'Toll' },
+    { id: 'thane', type: 'pump', name: 'Diesel pump, Thane', lat: 19.2183, lng: 72.9781, sg: 'pump', title: 'Diesel pump', dot: 42, label: 'Pump' },
+    { id: 'naka', type: 'stop', name: 'Chai stop, Bhiwandi naka', lat: 19.2650, lng: 73.0400, sg: 'stop', title: 'Chai stop: try a correction', dot: 66, label: 'Chai' },
+    { id: 'kalyan', type: 'end', name: 'Kalyan market', lat: 19.2403, lng: 73.1305, title: 'Reached Kalyan market', dot: 100, label: 'Kalyan' },
+  ] },
+  // city to the airport in Bengaluru: car wash, CNG, airport toll, airport parking
+  cab: { end: 'Airport', pois: [
+    { id: 'wash', type: 'stop', name: 'Car wash, Indiranagar', lat: 12.9719, lng: 77.6412, sg: 'start', title: 'Car wash stop', dot: 0, label: 'Indiranagar' },
+    { id: 'cng', type: 'pump', name: 'CNG pump, Hebbal', lat: 13.0358, lng: 77.5970, sg: 'pump', title: 'CNG pump', dot: 30, label: 'CNG' },
+    { id: 'sadahalli', type: 'toll', name: 'Sadahalli toll plaza', lat: 13.1690, lng: 77.6430, sg: 'toll', title: 'Airport toll', dot: 62, label: 'Toll' },
+    { id: 'park', type: 'stop', name: 'Airport parking', lat: 13.1930, lng: 77.6950, sg: 'stop', title: 'Airport parking: try a correction', dot: 84, label: 'Parking' },
+    { id: 'kia', type: 'end', name: 'Kempegowda Airport', lat: 13.1989, lng: 77.7068, title: 'Reached the airport', dot: 100, label: 'Airport' },
+  ] },
+  // a city day in Bengaluru: stand fee, CNG, a challan at Majestic
+  auto: { end: 'Malleshwaram', pois: [
+    { id: 'stand', type: 'stop', name: 'Auto stand, Jayanagar', lat: 12.9250, lng: 77.5838, sg: 'start', title: 'Auto stand', dot: 0, label: 'Jayanagar' },
+    { id: 'cng', type: 'pump', name: 'CNG pump, Lalbagh Road', lat: 12.9530, lng: 77.5850, sg: 'pump', title: 'CNG pump', dot: 30, label: 'CNG' },
+    { id: 'majestic', type: 'stop', name: 'Majestic signal', lat: 12.9770, lng: 77.5720, sg: 'stop', title: 'Challan: try a correction', dot: 62, label: 'Majestic' },
+    { id: 'mall', type: 'end', name: 'Malleshwaram', lat: 13.0035, lng: 77.5700, title: 'Day over at Malleshwaram', dot: 100, label: 'Malleshwaram' },
+  ] },
+};
+const ROUTE = ROUTES[vehicle] || ROUTES.truck;
+const POIS = ROUTE.pois;
+const CNG = VEHICLES[vehicle].fuel === 'cng';
+// At a CNG pump the app asks about gas, not diesel
+const CNG_ASK = {
+  hi: { text: 'CNG kitne ki bharwayi?', speech: 'सीएनजी कितने की भरवाई?' },
+  kn: { text: 'CNG eshtu haakisidri?', speech: 'ಸಿಎನ್‌ಜಿ ಎಷ್ಟು ಹಾಕಿಸಿದ್ರಿ?' },
+  en: { text: 'How much CNG did you fill?', speech: 'How much CNG did you fill?' },
+};
+const fuelCat = () => (CNG && lex.categories.cng ? 'cng' : 'diesel');
+const pumpAsk = () => (CNG ? CNG_ASK[lang] : PH().pumpAsk);
+const reachedNote = () => (vehicle === 'truck' ? NT().reached
+  : { hi: `${ROUTE.end} pahunch gaye. Boliye: "SafarBol, trip khatam"`, kn: `${ROUTE.end} talupidvi. Heli: "SafarBol, trip mugitu"`, en: `Reached ${ROUTE.end}. Say: "SafarBol, end trip"` }[lang]);
+const askMoneyNote = () => (vehicle === 'truck' ? NT().askMoney
+  : `${{ hi: 'Advance kam ho raha hai? Boliye:', kn: 'Advance kammi aagtideya? Heli:', en: 'Advance running low? Say:' }[lang]} "${SG().money[0]}"`);
+// A category's name, even for one the lexicon does not know yet
+const catLabel = (c) => lex.categories[c]?.label || (c ? c[0].toUpperCase() + c.slice(1) : '');
 
 function distance(a, b) {
   const R = 6371000, rad = Math.PI / 180;
@@ -187,11 +276,11 @@ function render() {
   const sum = summarize(st.trip, st.entries);
   $('#balance').textContent = fmt(sum.balance);
   $('#spent').textContent = rupees(sum.spent);
-  $('#truck').textContent = `${st.trip.truck} · ${st.trip.driver}`;
+  $('#truck').textContent = useProfile ? `${VEHICLES[vehicle].icon} ${profile.number} · ${profile.name}` : `${st.trip.truck} · ${st.trip.driver}`;
   const recent = [...st.entries].reverse().slice(0, 3);
   $('#recent').innerHTML = recent.length ? recent.map((e) => `
     <li class="${e.status}">
-      <span class="cat">${lex.categories[e.category]?.label || e.category}${e.payment === 'cash' ? ' · cash' : ''}${e.note === 'Phone call' ? ' · 📞' : ''}</span>
+      <span class="cat">${esc(catLabel(e.category))}${e.payment === 'cash' ? ' · cash' : ''}${e.note === 'Phone call' ? ' · 📞' : ''}</span>
       <span class="amt">${e.amount != null ? rupees(e.amount) : 'voice note'}</span>
       <span class="meta">${e.status === 'pending' ? 'waiting for network' : clock(e.created_at)}${e.place ? ' · ' + esc(e.place) : ''}</span>
     </li>`).join('') : '<li class="empty">No entries yet</li>';
@@ -269,14 +358,14 @@ const amountsIn = (p) => [...p.items.map((i) => i.amount).filter((a) => a != nul
 
 // ---------- one conversation per stop ----------
 async function converse(trig) {
-  const ctxCat = trig.type === 'pump' ? 'diesel' : trig.type === 'toll' ? 'toll' : null;
+  const ctxCat = trig.type === 'pump' ? fuelCat() : trig.type === 'toll' ? 'toll' : null;
   let stopId = trig.stopId ?? null;
   if (stopId == null && trig.type !== 'wake') {
     const s = await store.addStop({ type: trig.type, place: trig.place, lat: trig.lat, lng: trig.lng });
     stopId = s?.id ?? null;
   }
   if (trig.suggest) setSuggestions(trig.suggest, trig.title);
-  const opening = trig.retry ? PH().again : { toll: PH().tollAsk, pump: PH().pumpAsk, stop: PH().stopAsk }[trig.type] || PH().wakeAsk;
+  const opening = trig.retry ? PH().again : { toll: PH().tollAsk, pump: pumpAsk(), stop: PH().stopAsk }[trig.type] || PH().wakeAsk;
   let first = trig.first || null;
   if (!first) await say(opening);
 
@@ -629,9 +718,28 @@ let lastFix = null;
 function feed(lat, lng, speed, t) {
   lastFix = { lat, lng, place: placeName({ lat, lng }) };
   watcher.feed({ lat, lng, speed, t });
-  const total = distance(POIS[0], POIS[POIS.length - 1]);
-  const pct = Math.min(100, Math.max(0, (distance(POIS[0], { lat, lng }) / total) * 100));
-  $('#truck-dot').style.left = `${pct}%`;
+  $('#truck-dot').style.left = `${routePct({ lat, lng })}%`;
+}
+function routePct(fix) {
+  if (POIS[0].dot == null) { // truck: straight-line share of the trip, as before
+    const total = distance(POIS[0], POIS[POIS.length - 1]);
+    return Math.min(100, Math.max(0, (distance(POIS[0], fix) / total) * 100));
+  }
+  // other vehicles: the nearest leg of the route, placed between that leg's two dots
+  let best = null;
+  for (let i = 0; i < POIS.length - 1; i++) {
+    const a = POIS[i], b = POIS[i + 1];
+    const dx = b.lng - a.lng, dy = b.lat - a.lat, L2 = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((fix.lng - a.lng) * dx + (fix.lat - a.lat) * dy) / L2));
+    const d = Math.hypot(a.lng + t * dx - fix.lng, a.lat + t * dy - fix.lat);
+    if (!best || d < best.d) best = { d, pct: a.dot + t * (b.dot - a.dot) };
+  }
+  return best.pct;
+}
+// Route bar dots and the moving icon follow the vehicle (the truck's are in driver.html)
+function drawRoute() {
+  if (POIS[0].dot == null) return;
+  $('.route').innerHTML = `<div class="line"></div>${POIS.map((p, i) => `<div class="dot" style="left:${p.dot}%"><span${i === 0 ? ' style="left:-4px;transform:none"' : i === POIS.length - 1 ? ' style="left:auto;right:-4px;transform:none"' : ''}>${esc(p.label)}</span></div>`).join('')}<div id="truck-dot" style="left:0%">${VEHICLES[vehicle].icon}</div>`;
 }
 
 async function runDemo() {
@@ -652,50 +760,55 @@ async function runDemo() {
       await sleep(realMs / n);
     }
   };
-  const [godown, toll, pumpP, dhaba, indore] = POIS;
+  // Truck: godown, toll, pump, dhaba, money, Indore. Other vehicles walk their own stops the same way.
+  const [godown] = POIS;
+  const end = POIS[POIS.length - 1];
+  const suggestAt = (p) => ({ title: p.title, suggest: SG()[p.sg] });
 
   // 1. Loading at the godown, stopped for 4 minutes, then the truck moves off: the app asks.
-  setSuggestions(SG().godown, 'Godown stop');
+  setSuggestions(SG()[godown.sg], godown.title);
   step(at(godown), 0, 0); await sleep(600);
   step(at(godown), 0, 4 * 60000); await sleep(600);
-  pendingStop = { title: 'Godown stop', suggest: SG().godown };
+  pendingStop = suggestAt(godown);
   step(at(godown, 0.004, 0.004), 12, 30000);
   await untilIdle();
 
-  // 2. Toll plaza. Ghoti: FASTag ₹490 for a truck, cash is double (₹980) since 15 Nov 2025.
-  pendingStop = { title: 'Toll plaza', suggest: SG().toll };
-  await drive(godown, { lat: toll.lat - 0.001, lng: toll.lng - 0.001 }, 3000);
-  await untilIdle();
-
-  // 3. Fuel pump: stops for more than a minute.
-  pendingStop = { title: 'Fuel pump', suggest: SG().pump };
-  await drive(toll, pumpP, 3000);
-  step(at(pumpP), 0, 20000); await sleep(500);
-  step(at(pumpP), 0, 70000);
-  await untilIdle();
-
-  // 4. Dhaba: a 25-minute tea break, then moving again.
-  pendingStop = { title: 'Dhaba stop: try a correction', suggest: SG().dhaba };
-  await drive(pumpP, dhaba, 3000);
-  step(at(dhaba), 0, 60000); await sleep(500);
-  step(at(dhaba), 0, 25 * 60000); await sleep(500);
-  step(at(dhaba, 0.004, 0.004), 12, 30000);
-  await untilIdle();
+  let prev = godown;
+  for (const p of POIS.slice(1, -1)) {
+    pendingStop = suggestAt(p);
+    if (p.type === 'toll') {
+      // 2. Toll plaza. Ghoti: FASTag ₹490 for a truck, cash is double (₹980) since 15 Nov 2025.
+      await drive(prev, { lat: p.lat - 0.001, lng: p.lng - 0.001 }, 3000);
+    } else if (p.type === 'pump') {
+      // 3. Fuel pump: stops for more than a minute.
+      await drive(prev, p, 3000);
+      step(at(p), 0, 20000); await sleep(500);
+      step(at(p), 0, 70000);
+    } else {
+      // 4. Dhaba: a 25-minute tea break, then moving again.
+      await drive(prev, p, 3000);
+      step(at(p), 0, 60000); await sleep(500);
+      step(at(p), 0, 25 * 60000); await sleep(500);
+      step(at(p, 0.004, 0.004), 12, 30000);
+    }
+    await untilIdle();
+    prev = p;
+  }
 
   // 5. Advance running low: the driver asks the owner for money by voice, the owner approves by voice.
   pendingStop = null;
   const before = (st.requests || []).length;
   setSuggestions(SG().money, 'Ask the owner for money');
-  setStatus('idle', NT().askMoney);
+  setStatus('idle', askMoneyNote());
   if (await waitFor(() => (st.requests || []).length > before, 40000)) {
     await waitFor(() => (st.requests || []).slice(before).every((r) => r.status !== 'pending'), 60000);
   }
   await untilIdle();
 
   // 6. Reached Indore.
-  await drive(dhaba, indore, 3000);
-  setSuggestions(SG().end, 'Reached Indore');
-  setStatus('idle', NT().reached);
+  await drive(prev, end, 3000);
+  setSuggestions(SG().end, end.title);
+  setStatus('idle', reachedNote());
 }
 
 async function waitFor(fn, ms) {
@@ -785,6 +898,7 @@ async function boot() {
   store.subscribe(() => refresh());
   await refresh();
   setStatus('off');
+  drawRoute();
   applyLang();
   document.querySelectorAll('[data-lang]').forEach((b) => (b.onclick = () => setLang(b.dataset.lang)));
   document.body.classList.toggle('local-mode', store.mode === 'local');

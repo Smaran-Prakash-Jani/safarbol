@@ -1,6 +1,6 @@
-// The owner's fleet: the live demo truck plus sample trucks on other corridors, so the owner screen
-// shows what running a real transport business looks like. Sample trucks are fixed data (read-only);
-// their flags come from the same rules as the live truck.
+// The owner's fleet: the live vehicle plus sample trucks, a tempo, cabs and an auto, so the owner screen
+// shows what running a real transport business looks like. Sample vehicles are fixed data (read-only);
+// their flags come from the same rules as the live vehicle, plus a few written for cabs and autos.
 
 import { computeFlags, summarize, settlement } from './core.js';
 
@@ -9,6 +9,18 @@ export const CITIES = {
   Bhiwandi: [19.30, 73.06], Indore: [22.72, 75.86], Nashik: [19.99, 73.79], Dhule: [20.90, 74.77],
   Bengaluru: [12.97, 77.59], Hubballi: [15.36, 75.12], Pune: [18.52, 73.86], Hyderabad: [17.39, 78.49],
   Ahmedabad: [23.02, 72.57], Mumbai: [19.08, 72.88], Jaipur: [26.91, 75.79], Delhi: [28.61, 77.21], Nagpur: [21.15, 79.09],
+  // city points for tempos, cabs and autos (no label on the map: they sit on top of their city)
+  Vashi: [19.08, 73.01], Kalyan: [19.24, 73.13], 'BLR Airport': [13.20, 77.71], Jayanagar: [12.93, 77.58], Malleshwaram: [13.00, 77.57],
+  Swargate: [18.50, 73.86], Hinjewadi: [18.59, 73.74],
+};
+export const MINOR = new Set(['Vashi', 'Kalyan', 'BLR Airport', 'Jayanagar', 'Malleshwaram', 'Swargate', 'Hinjewadi']);
+
+// Where the live vehicle runs in each vehicle's demo trip (the truck's is the store's own trip)
+export const LIVE_ROUTE = {
+  truck: null,
+  tempo: { origin: 'Vashi', destination: 'Kalyan', start: 'Loading at Vashi APMC' },
+  cab: { origin: 'Bengaluru', destination: 'BLR Airport', start: 'Waiting at Indiranagar' },
+  auto: { origin: 'Jayanagar', destination: 'Malleshwaram', start: 'At the Jayanagar auto stand' },
 };
 
 const today = (hm) => { const [h, m] = hm.split(':').map(Number); const d = new Date(); d.setHours(h, m, 0, 0); return d.toISOString(); };
@@ -46,54 +58,74 @@ export const SAMPLES = [
       transcript: 'SafarBol, owner se do hazaar maango, tyre badalna padega' }],
   },
   {
-    id: 'gj06', lang: 'en-IN', progress: 1, where: 'Reached Mumbai, Bhiwandi bypass',
-    trip: { truck: 'GJ-06-BV-2290', driver: 'Harpreet', origin: 'Ahmedabad', destination: 'Mumbai', advance: 13000, topup: 0,
-      fastag: 1, status: 'settling', route_km: 530, kmpl: 4.2, diesel_price: 95, driver_confirmed_at: today('09:48') },
+    id: 'mh04gh', vehicle: 'tempo', lang: 'hi-IN', progress: 0.5, where: 'Delivering at Mumbai, Dadar market',
+    trip: { truck: 'MH-04-GH-2093', driver: 'Santosh', origin: 'Bhiwandi', destination: 'Mumbai', advance: 4000, topup: 0,
+      fastag: 1, status: 'running', route_km: 120, kmpl: 8, diesel_price: 94 },
     entries: [
-      e('22:10', 'Ahmedabad, Aslali', 'hamali', 700, 'Loading 700'),
-      e('01:35', 'Vadodara pump', 'diesel', 6000, 'Diesel six thousand'),
-      e('04:20', 'Bharuch dhaba', 'khana', 150, 'Food 150'),
-      e('06:55', 'Vapi pump', 'diesel', 5500, 'Diesel 5500'),
-      e('08:40', 'Bhiwandi bypass', 'parking', 100, 'Parking hundred'),
-      e('09:30', 'Bhiwandi godown', 'hamali', 800, 'Unloading 800'),
+      e('07:10', 'Bhiwandi godown', 'hamali', 400, 'Hamali chaar sau'),
+      e('07:55', 'Thane pump', 'diesel', 1500, 'Diesel pandrah sau'),
+      e('09:20', 'Dadar market', 'parking', 60, 'Parking saath'),
+      e('09:40', 'Dadar market', 'hamali', 300, 'Utarne ki hamali teen sau'),
     ],
     stops: [], requests: [],
   },
   {
-    id: 'rj14', lang: 'hi-IN', progress: 0.55, where: 'Near Behror',
-    trip: { truck: 'RJ-14-GC-3307', driver: 'Imran', origin: 'Jaipur', destination: 'Delhi', advance: 9000, topup: 0,
-      fastag: 1, status: 'running', route_km: 280, kmpl: 4, diesel_price: 95 },
+    id: 'ka03', vehicle: 'cab', lang: 'kn-IN', progress: 0.7, where: 'Near Hebbal flyover',
+    trip: { truck: 'KA-03-AC-5518', driver: 'Mohan', origin: 'Bengaluru', destination: 'BLR Airport', advance: 3000, topup: 0,
+      fastag: 1, status: 'running' },
     entries: [
-      e('06:10', 'Jaipur, Sitapura', 'hamali', 500, 'Hamali paanch sau'),
-      e('07:45', 'Shahpura pump', 'diesel', 9500, 'Diesel saadhe nau hazaar'),
-      e('09:30', 'Kotputli dhaba', 'khana', 120, 'Khana ek sau bees'),
+      e('05:20', 'Indiranagar', 'wash', 200, 'ಕಾರ್ ವಾಶ್ ಇನ್ನೂರು'),
+      e('05:50', 'Hebbal CNG pump', 'cng', 450, 'ಸಿಎನ್‌ಜಿ ನಾನೂರ ಐವತ್ತು'),
+      e('06:30', 'Airport parking', 'parking', 150, 'ಪಾರ್ಕಿಂಗ್ ನೂರ ಐವತ್ತು'),
     ],
-    stops: [{ id: 'rj14-s2', place: 'Behror', answered: 'not_answered', asked_at: today('10:55') }],
-    requests: [],
+    stops: [], requests: [],
   },
   {
-    id: 'mh04cd', lang: 'hi-IN', progress: 0.02, where: 'Loading at Bhiwandi godown',
-    trip: { truck: 'MH-04-CD-8812', driver: 'Vijay', origin: 'Bhiwandi', destination: 'Nagpur', advance: 18000, topup: 0,
-      fastag: 1, status: 'running', route_km: 830, kmpl: 4, diesel_price: 98 },
-    entries: [e('11:05', 'Bhiwandi godown', 'hamali', 700, 'Hamali saat sau')],
+    id: 'mh02', vehicle: 'cab', lang: 'hi-IN', progress: 0.45, where: 'Lonavala food court',
+    trip: { truck: 'MH-02-FT-7734', driver: 'Salim', origin: 'Mumbai', destination: 'Pune', advance: 5000, topup: 0,
+      fastag: 1, status: 'running' },
+    entries: [
+      e('06:05', 'Andheri CNG pump', 'cng', 900, 'CNG nau sau'),
+      e('06:40', 'Vashi signal', 'challan', 500, 'Challan paanch sau, signal pe pakda'),
+      e('08:10', 'Khalapur CNG pump', 'cng', 450, 'Gas bharwaya chaar sau pachaas'),
+      e('08:45', 'Lonavala food court', 'khana', 120, 'Nashta ek sau bees'),
+    ],
+    flags: [
+      { type: 'cng_high', text: 'CNG above usual: ₹1,350 by Lonavala, a Mumbai–Pune run takes about ₹900', extra: 450 },
+      { type: 'challan', text: 'Challan ₹500 at Vashi signal: the driver\'s fine or the company\'s?', extra: 500 },
+    ],
+    stops: [], requests: [],
+  },
+  {
+    id: 'mh12rt', vehicle: 'auto', lang: 'hi-IN', progress: 0.6, where: 'Shivajinagar, on a ride',
+    trip: { truck: 'MH-12-RT-4417', driver: 'Ganesh', origin: 'Swargate', destination: 'Hinjewadi', advance: 1000, topup: 0,
+      fastag: 0, status: 'running' },
+    entries: [
+      e('06:30', 'Swargate auto stand', 'parking', 20, 'Stand ki parking bees'),
+      e('07:00', 'Swargate CNG pump', 'cng', 280, 'Gas bharwaya do sau assi'),
+      e('10:15', 'Deccan', 'puncture', 120, 'Puncture ek sau bees'),
+      e('11:40', 'Shivajinagar CNG pump', 'cng', 280, 'CNG do sau assi'),
+    ],
+    flags: [{ type: 'cng_high', text: 'CNG above usual: ₹560 by noon, this auto takes about ₹350 a day', extra: 210 }],
     stops: [], requests: [],
   },
 ];
 
 const OWNER = 'Gupta Roadways';
 
-/** The full owner-screen state for a sample truck, flags from the same rules as the live truck. */
-export function sampleState(id, lex) {
+/** The full owner-screen state for a sample vehicle, flags from the same rules as the live vehicle. */
+export function sampleState(id, lex, owner = OWNER) {
   const s = SAMPLES.find((x) => x.id === id);
-  const trip = { id: s.id, owner: OWNER, ...s.trip };
+  const trip = { id: s.id, owner, ...s.trip };
   return { mode: 'sample', sample: true, trip, stops: s.stops, entries: s.entries, requests: s.requests,
-    flags: computeFlags(trip, s.stops, s.entries, lex), lang: s.lang };
+    flags: [...computeFlags(trip, s.stops, s.entries, lex), ...(s.flags || [])], lang: s.lang, vehicle: s.vehicle || 'truck' };
 }
 
-/** One row per truck for the fleet panel. `live` is the live truck's state from the store. */
-export function fleetRows(live, lex, liveProgress = 0) {
-  const rows = [{ id: 'live', live: true, lang: 'hi-IN', progress: liveProgress, where: live.entries.length ? (live.entries[live.entries.length - 1].place || 'On the road') : 'Waiting at Bhiwandi', st: live }];
-  for (const s of SAMPLES) rows.push({ id: s.id, live: false, lang: s.lang, progress: s.progress, where: s.where, st: sampleState(s.id, lex) });
+/** One row per vehicle for the fleet panel. `live` is the live vehicle's state from the store. */
+export function fleetRows(live, lex, liveProgress = 0, liveVehicle = 'truck', owner = OWNER) {
+  const start = LIVE_ROUTE[liveVehicle]?.start || 'Waiting at Bhiwandi';
+  const rows = [{ id: 'live', live: true, vehicle: liveVehicle, lang: 'hi-IN', progress: liveProgress, where: live.entries.length ? (live.entries[live.entries.length - 1].place || 'On the road') : start, st: live }];
+  for (const s of SAMPLES) rows.push({ id: s.id, live: false, vehicle: s.vehicle || 'truck', lang: s.lang, progress: s.progress, where: s.where, st: sampleState(s.id, lex, owner) });
   return rows.map((r) => {
     const sum = summarize(r.st.trip, r.st.entries);
     const flags = r.st.flags || [];

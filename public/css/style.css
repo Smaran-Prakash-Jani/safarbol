@@ -483,3 +483,48 @@ body.demo { background: radial-gradient(80% 50% at 15% 0%, rgba(255, 182, 39, 0.
 .brand img { margin-right: 8px; }
 .controls .btn { white-space: nowrap; font-size: 15px; padding: 14px 16px; }
 body.phone-page #mode { font-family: inherit; letter-spacing: 0; font-size: 12.5px; font-weight: 600; border-radius: 12px; padding: 7px 12px; }
+
+/* =====================================================================
+   app=1: driver and owner screens inside the one-app shell (app.html)
+   The shell draws the brand, tabs and language; these pages fill its frame.
+   ===================================================================== */
+body.embed .trucks li { flex: 0 0 252px; }
+.live-dot { white-space: nowrap; }
+body.app { background: radial-gradient(120% 50% at 50% -10%, rgba(255, 182, 39, 0.09), transparent 60%), #05070d; color: #f4efe4; }
+body.app .brand, body.app .lang-pick { display: none; }
+/* driver: one column that fills the phone frame */
+body.app.driver .wrap { min-height: 100vh; min-height: 100dvh; padding: 12px 14px 14px; gap: 11px; }
+body.app.driver header { justify-content: flex-start; }
+body.app.driver header #truck { order: 0; flex-basis: auto; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+  background: rgba(255, 182, 39, 0.08); border: 1px solid rgba(255, 182, 39, 0.28); color: #f4efe4; font-size: 12px; letter-spacing: 0.06em; }
+body.app .status-card { padding: 18px 16px; }
+body.app .mic { width: 76px; height: 76px; margin-bottom: 10px; }
+body.app #status { font-size: 28px; }
+body.app #status-sub { font-size: 15px; }
+body.app .money b { font-size: 30px; }
+body.app .money .spent b { font-size: 20px; }
+body.app #recent li { padding: 10px 12px; }
+body.app .controls .btn { padding: 13px 14px; font-size: 14.5px; }
+body.app .route .dot span { font-size: 9.5px; }
+body.app[data-vehicle="cab"] .banner, body.app[data-vehicle="auto"] .banner { border-color: rgba(62, 230, 181, 0.4); background: linear-gradient(120deg, rgba(62, 230, 181, 0.13), rgba(12, 16, 27, 0.95)); }
+body.app[data-vehicle="cab"] .banner .txt small, body.app[data-vehicle="auto"] .banner .txt small { color: #3ee6b5; }
+/* owner: the fleet is the owner's home in the app; keep it compact */
+body.app.owner .wrap { padding: 12px 12px 18px; }
+body.app.owner header.top { margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+body.app.owner header.top .muted { color: #f4efe4; font-weight: 650; font-size: 15px; }
+body.app.owner #mode { font-size: 11px; }
+body.app .fleet { padding: 10px; }
+body.app .fleet-kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
+body.app .fleet-kpis > div { padding: 9px 11px; }
+body.app .fleet-kpis b { font-size: 19px; }
+body.app .fleet-kpis > div:last-child { grid-column: 1 / -1; }
+body.app .fleet-map { display: none; }
+body.app .trucks li { flex: 0 0 268px; }
+body.app .plate { white-space: nowrap; font-size: 13px; }
+body.app .t-top { gap: 6px; }
+body.app .kpis { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+body.app .grid { grid-template-columns: 1fr; }
+body.app footer { flex-wrap: wrap; gap: 8px; font-size: 12px; }
+/* every screen: the vehicle icon next to a plate */
+.v-ico { font-size: 15px; line-height: 1; }
+.plate { white-space: nowrap; }
