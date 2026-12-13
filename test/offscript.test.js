@@ -12,7 +12,7 @@ const cases = [
  ['parking 100', 'parking 100'], ['parking ke sau rupaye', 'parking 100'], ['khana 250', 'khana 250'], ['lunch 180', 'khana 180'],
  ['chai pani 40', 'khana 40'], ['diesel 5000', 'diesel 5000'], ['diesel paanch hazaar', 'diesel 5000'], ['diesel dedh hazaar', 'diesel 1500'],
  ['repair 1200', 'repair 1200'], ['mechanic ko 700', 'repair 700'], ['toll 350', 'toll 350'], ['toll cash 490', 'toll 490'],
- ['hamali 800 kanta 150 chai 50', 'hamali 800, kanta 150, khana 50'], ['RTO 500', 'checkpost 500'], ['challan 1000', 'checkpost 1000'],
+ ['hamali 800 kanta 150 chai 50', 'hamali 800, kanta 150, khana 50'], ['RTO 500', 'checkpost 500'], ['challan 1000', 'challan 1000'],
  ['dhai sau parking', 'parking 250'], ['sava sau chai', 'khana 125'], ['saade teen sau khana', 'khana 350'], ['nau sau hamali', 'hamali 900'],
  ['हमाली आठ सौ', 'hamali 800'], ['डीज़ल पांच हज़ार', 'diesel 5000'], ['पंचर तीन सौ', 'puncture 300'], ['खाना दो सौ', 'khana 200'],
  ['पुलिस को दो सौ दिए', 'checkpost 200'], ['टोल 490', 'toll 490'], ['पार्किंग सौ रुपये', 'parking 100'],

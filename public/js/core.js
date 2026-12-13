@@ -101,15 +101,27 @@ export function buildIndex(lex) {
   const word2cat = new Map();
   const latinWords = [];
   const phrases = []; // multi-word synonyms, joined into one token before parsing
+  const joinOf = (w) => normalize(w).replace(/ /g, '');
+  const withTranslit = (list) => new Set((list || []).map(joinOf).flatMap((j) => (isDev(j) ? [j, transliterate(j)] : [j])));
+  // short words that sit one letter from everyday words ("wash"/"wish", "chalan"/"chala"): exact match only
+  const exact = new Set((lex.exactWords || []).map(joinOf));
+  // words that are an expense only when an amount comes with them ("fine 500" yes, "it's fine" no)
+  const weak = withTranslit(lex.weakWords);
+  // place names that contain a category word but are not an expense ("petrol pump pe diesel 5000")
+  const neutral = withTranslit(lex.neutralPhrases);
   for (const [cat, info] of Object.entries(lex.categories)) {
     for (const w of info.words) {
       const n = normalize(w);
       if (n.includes(' ')) phrases.push([n, n.replace(/ /g, '')]);
       const joined = n.replace(/ /g, '');
       word2cat.set(joined, cat);
-      if (!isDev(joined) && joined.length >= 4) latinWords.push([joined, cat]);
+      if (!isDev(joined) && joined.length >= 4 && !exact.has(joined)) latinWords.push([joined, cat]);
       if (isDev(joined)) word2cat.set(transliterate(joined), cat);
     }
+  }
+  for (const w of lex.neutralPhrases || []) {
+    const n = normalize(w);
+    if (n.includes(' ')) phrases.push([n, n.replace(/ /g, '')]);
   }
   const controls = {};
   for (const [k, list] of Object.entries(lex.controls)) controls[k] = list.map(normalize);
@@ -119,7 +131,7 @@ export function buildIndex(lex) {
     bare: new Set((n.bareMultipliers || []).map(normalize)) };
   const numWords = new Set([...Object.keys(N.units), ...Object.keys(N.ambiguousUnits), ...Object.keys(N.multipliers),
     ...Object.keys(N.fractions), ...Object.keys(N.prefixes), 'k']);
-  const idx = { word2cat, latinWords, phrases, controls, numWords, N, fillers: new Set(lex.fillers.map(normalize)),
+  const idx = { word2cat, latinWords, phrases, controls, numWords, N, weak, neutral, fillers: new Set(lex.fillers.map(normalize)),
     wake: lex.wakeWords.map(normalize).sort((a, b) => b.length - a.length) };
   indexCache.set(lex, idx);
   return idx;
@@ -197,27 +209,42 @@ export function parseUtterance(text, lex) {
   const wakeTokens = new Set(idx.wake.flatMap((w) => w.split(' ')));
   for (let i = 0; i < tokens.length;) {
     const t = tokens[i];
-    if (idx.fillers.has(t)) { i++; continue; }
+    if (idx.fillers.has(t) || idx.neutral.has(t) || (isDev(t) && idx.neutral.has(transliterate(t)))) { i++; continue; }
     const num = numberAt(tokens, i, idx.N);
     if (num) { seq.push({ t: 'num', v: num.value }); i += num.len; continue; }
     const cat = wakeTokens.has(t) ? null : categoryOf(t, idx, controlWords);
     if (cat) {
-      if (!(seq.length && seq[seq.length - 1].t === 'cat' && seq[seq.length - 1].v === cat)) seq.push({ t: 'cat', v: cat });
+      const weak = idx.weak.has(t) || (isDev(t) && idx.weak.has(transliterate(t)));
+      const last = seq[seq.length - 1];
+      if (last && last.t === 'cat' && last.v === cat) { if (!weak) last.weak = false; }
+      else seq.push({ t: 'cat', v: cat, weak });
     } else if (!STOPWORDS.has(t) && !controlWords.has(t) && !wakeTokens.has(t) && !idx.numWords.has(t)) {
       unknown.push(t);
     }
     i++;
   }
 
-  const items = [];
+  let items = [];
   const bare = [];
   for (let i = 0; i < seq.length;) {
-    const a = seq[i], b = seq[i + 1], c = seq[i + 2];
-    if (a.t === 'cat' && b && b.t === 'num') { items.push({ category: a.v, amount: b.v }); i += 2; }
-    else if (a.t === 'num' && b && b.t === 'cat' && !(c && c.t === 'num')) { items.push({ category: b.v, amount: a.v }); i += 2; }
-    else if (a.t === 'cat') { items.push({ category: a.v, amount: null }); i++; }
+    const a = seq[i], b = seq[i + 1], c = seq[i + 2], d = seq[i + 3];
+    // "Fine, 500 parking": a weak word does not take an amount that belongs to the next expense
+    if (a.t === 'cat' && a.weak && b && b.t === 'num' && c && c.t === 'cat' && !(d && d.t === 'num')) { i++; continue; }
+    if (a.t === 'cat' && b && b.t === 'num') { items.push({ category: a.v, amount: b.v, weak: a.weak }); i += 2; }
+    else if (a.t === 'num' && b && b.t === 'cat' && !(c && c.t === 'num')) { items.push({ category: b.v, amount: a.v, weak: b.weak }); i += 2; }
+    else if (a.t === 'cat') { items.push({ category: a.v, amount: null, weak: a.weak }); i++; }
     else { bare.push(a.v); i++; }
   }
+  items = items.filter((it) => !(it.weak && it.amount == null)).map(({ weak, ...it }) => it);
+  // "Police ne 500 ka challan kaata": police and a challan in one sentence is one challan
+  const ch = items.find((it) => it.category === 'challan');
+  const cp = items.find((it) => it.category === 'checkpost');
+  if (ch && cp && (ch.amount == null || cp.amount == null)) {
+    ch.amount ??= cp.amount;
+    items.splice(items.indexOf(cp), 1);
+  }
+  // "challan 500 ka kaata": kaata (cut) sounds like kanta; a weighbridge with no amount next to a challan is that word
+  if (ch) items = items.filter((it) => !(it.category === 'kanta' && it.amount == null));
   for (const it of items) {
     if (it.category === 'toll') it.payment = has.cash ? 'cash' : has.fastag ? 'fastag' : null;
   }
@@ -287,7 +314,9 @@ export function resolveItems(p, contextCategory) {
 export function isUnusual(item, lex) {
   if (item.amount == null) return false;
   const L = lex.limits;
-  const max = item.category === 'diesel' ? L.maxDiesel : L.maxDefault;
+  // per-category ceiling from the lexicon: maxDiesel, maxCng, maxPetrol, maxWash, maxChallan; maxDefault otherwise
+  const c = String(item.category || '');
+  const max = L['max' + c.charAt(0).toUpperCase() + c.slice(1)] ?? L.maxDefault;
   return item.amount > max || item.amount < L.min;
 }
 
@@ -517,7 +546,9 @@ const catKn = (c, lex) => lex.categories[c]?.kn || catHi(c, lex);
 const catLat = (c, lex) => lex.categories[c]?.label || c;
 const kn = (lang) => lang === 'kn';
 const en = (lang) => lang === 'en';
-const CAT_EN = { hamali: 'loading', kanta: 'weighbridge', diesel: 'diesel', toll: 'toll', khana: 'food', puncture: 'puncture', parking: 'parking', repair: 'repair', checkpost: 'check-post', other: 'other' };
+const CAT_EN = { hamali: 'loading', kanta: 'weighbridge', diesel: 'diesel', toll: 'toll', khana: 'food', puncture: 'puncture', parking: 'parking', repair: 'repair', checkpost: 'check-post',
+  cng: 'CNG', petrol: 'petrol', wash: 'vehicle wash', challan: 'challan', other: 'other' };
+const lower = (s) => (s === s.toUpperCase() ? s : s.toLowerCase()); // "CNG" stays in capitals
 const catEn = (c) => CAT_EN[c] || c;
 
 function itemWords(items, lex, lang) {
@@ -526,7 +557,7 @@ function itemWords(items, lex, lang) {
     return { text: t, speech: t };
   }
   return {
-    text: items.map((i) => `${catLat(i.category, lex).toLowerCase()} ${fmt(i.amount)}${i.payment === 'cash' ? ' cash' : ''}`).join(', '),
+    text: items.map((i) => `${lower(catLat(i.category, lex))} ${fmt(i.amount)}${i.payment === 'cash' ? ' cash' : ''}`).join(', '),
     speech: items.map((i) => `${kn(lang) ? catKn(i.category, lex) : catHi(i.category, lex)} ${fmt(i.amount)}${i.payment === 'cash' ? (kn(lang) ? ' ಕ್ಯಾಶ್' : ' कैश') : ''}`).join(', '),
   };
 }
@@ -634,6 +665,8 @@ export function upiLink({ vpa, name, amount, note }) {
 
 // ---------- questions (owner, and the driver after the wake word) ----------
 
+const FUELS = ['diesel', 'cng', 'petrol'];
+
 export function answerQuestion(question, state, lex) {
   const p = parseUtterance(question, lex);
   const english = /[a-z]/.test(p.norm) && !isDev(p.norm) && /\b(what|which|how|biggest|largest|total|spent|balance|left|flags?|show|much)\b/.test(p.norm);
@@ -659,6 +692,14 @@ export function answerQuestion(question, state, lex) {
     const c = cats[0];
     const rows = act.filter((e) => e.category === c);
     const total = rows.reduce((s, e) => s + e.amount, 0);
+    // "fuel kitna?" on a CNG cab or a petrol auto: answer with the fuel it actually takes
+    const fuelRows = FUELS.includes(c) && !rows.length ? act.filter((e) => FUELS.includes(e.category)) : [];
+    if (fuelRows.length) {
+      const by = FUELS.map((f) => [f, fuelRows.filter((e) => e.category === f).reduce((s, e) => s + e.amount, 0)]).filter(([, v]) => v);
+      const all = fuelRows.reduce((s, e) => s + e.amount, 0);
+      return out(`Fuel: ${rupees(all)} in ${fuelRows.length} entr${fuelRows.length === 1 ? 'y' : 'ies'} (${by.map(([f, v]) => `${catLat(f, lex)} ${rupees(v)}`).join(', ')}).`,
+        `${by.map(([f, v]) => `${catHi(f, lex)} पर ${fmt(v)}`).join(', ')} खर्च हुए।`, fuelRows.map((e) => e.id));
+    }
     const dc = c === 'diesel' ? dieselCheck(state.trip, state.entries, lex) : null;
     if (dc) {
       return out(`Diesel: ${rupees(total)} in ${rows.length} entr${rows.length === 1 ? 'y' : 'ies'}. This trip needs about ${rupees(dc.expected)} (${dc.km} km at ${dc.kmpl} km/l)${dc.over ? `: ${rupees(dc.over)} over` : ''}.`,
