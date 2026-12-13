@@ -276,6 +276,8 @@ function renderView(name) {
 
 async function refresh() {
   st = await store.load();
+  // the live vehicle is this phone's: its plate and driver come from the profile, as on the owner screen
+  if (profile.onboarded) st.trip = { ...st.trip, truck: profile.number || st.trip.truck, driver: profile.name || st.trip.driver };
   if (firstData) { for (const e of st.entries) seen.add(e.id); }
   updateBadges();
   if (!$('#main').hidden && tab) renderView(tab);
@@ -423,7 +425,7 @@ function viewApprovals() {
 // ---------- owner: Reports ----------
 function viewReports() {
   const progress = st.trip.status !== 'running' ? 1 : Math.min(0.92, 0.03 + st.stops.length * 0.15);
-  const rows = fleetRows(st, lex, progress);
+  const rows = fleetRows(st, lex, progress, profile.vehicle, profile.business);
   const fleetSpend = rows.reduce((s, r) => s + r.sum.spent, 0);
   const onRoad = rows.filter((r) => r.trip.status === 'running').length;
   const stake = rows.reduce((s, r) => s + r.atStake, 0);
