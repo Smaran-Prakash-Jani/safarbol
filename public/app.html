@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#06080d">
+<meta name="color-scheme" content="dark">
+<title>SafarBol</title>
+<link rel="icon" href="favicon.svg">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600;650;700;800&family=JetBrains+Mono:wght@500;600&family=Mukta:wght@500;600;700&family=Noto+Sans+Kannada:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="shell" id="shell">
+  <section class="onboard" id="onboard" hidden></section>
+
+  <div class="main" id="main" hidden>
+    <header class="bar" id="bar">
+      <img class="mark" src="favicon.svg" alt="SafarBol" width="30" height="30">
+      <div class="bar-txt"><small id="bar-eyebrow">SafarBol</small><h1 id="bar-title"></h1></div>
+      <button class="role-chip" id="role-chip" type="button" aria-haspopup="dialog"></button>
+    </header>
+    <main class="views" id="views"></main>
+    <nav class="tabs" id="tabs" aria-label="Sections"></nav>
+  </div>
+
+  <div class="sheet-wrap" id="sheet" hidden><div class="sheet-scrim" data-close></div><div class="sheet" role="dialog" aria-modal="true"></div></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+<script type="module" src="js/app.js"></script>
+<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
+</body>
+</html>

@@ -2,10 +2,11 @@
 // Network first (so the demo always shows the latest build), the cache only when the network fails.
 const CACHE = 'safarbol-v1';
 const SHELL = [
-  './driver.html', './owner.html', './demo.html', './phone.html',
-  './css/style.css', './lexicon.json', './manifest.webmanifest', './favicon.svg',
+  './app.html', './driver.html', './owner.html', './demo.html', './phone.html',
+  './css/style.css', './css/app.css', './lexicon.json', './manifest.webmanifest', './favicon.svg',
   './icons/icon-192.png', './icons/icon-512.png',
   './js/core.js', './js/store.js', './js/voice.js', './js/driver.js', './js/owner.js', './js/phone.js', './js/ivr.js', './js/fleet.js',
+  './js/profile.js', './js/app.js', './js/app-i18n.js',
 ];
 
 self.addEventListener('install', (e) => {
