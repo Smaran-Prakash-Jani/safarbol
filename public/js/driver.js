@@ -739,7 +739,7 @@ function routePct(fix) {
 // Route bar dots and the moving icon follow the vehicle (the truck's are in driver.html)
 function drawRoute() {
   if (POIS[0].dot == null) return;
-  $('.route').innerHTML = `<div class="line"></div>${POIS.map((p, i) => `<div class="dot" style="left:${p.dot}%"><span${i === 0 ? ' style="left:-4px;transform:none"' : i === POIS.length - 1 ? ' style="left:auto;right:-4px;transform:none"' : ''}>${esc(p.label)}</span></div>`).join('')}<div id="truck-dot" style="left:0%">${VEHICLES[vehicle].icon}</div>`;
+  $('.route').innerHTML = `<div class="line"></div>${POIS.map((p, i) => `<div class="dot" style="left:${p.dot}%"><span${i === 0 ? ' style="left:7px;transform:none"' : i === POIS.length - 1 ? ' style="left:auto;right:7px;transform:none"' : ''}>${esc(p.label)}</span></div>`).join('')}<div id="truck-dot" style="left:0%">${VEHICLES[vehicle].icon}</div>`;
 }
 
 async function runDemo() {
