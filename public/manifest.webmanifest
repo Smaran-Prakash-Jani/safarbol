@@ -2,27 +2,104 @@
   "id": "safarbol",
   "name": "SafarBol",
   "short_name": "SafarBol",
-  "description": "Truck trip expenses, logged by voice in Hindi, Kannada and English.",
+  "description": "One app for drivers and owners: trip expenses logged by voice in Hindi, Kannada and English. Truck, tempo, cab or auto.",
   "lang": "en-IN",
-  "start_url": "./driver.html",
+  "start_url": "./app.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#06080d",
   "theme_color": "#06080d",
-  "categories": ["business", "productivity", "travel"],
+  "categories": [
+    "business",
+    "productivity",
+    "travel"
+  ],
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
-    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
-    { "src": "icons/mono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "monochrome" },
-    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/mono-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "monochrome"
+    },
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
   ],
   "shortcuts": [
-    { "name": "Driver: talk to SafarBol", "short_name": "Driver", "url": "./driver.html", "icons": [{ "src": "icons/sc-driver.png", "sizes": "96x96", "type": "image/png" }] },
-    { "name": "Owner: every truck, every rupee", "short_name": "Owner", "url": "./owner.html", "icons": [{ "src": "icons/sc-owner.png", "sizes": "96x96", "type": "image/png" }] },
-    { "name": "Live demo trip", "short_name": "Demo", "url": "./demo.html", "icons": [{ "src": "icons/sc-demo.png", "sizes": "96x96", "type": "image/png" }] },
-    { "name": "Phone-call version", "short_name": "Phone call", "url": "./phone.html", "icons": [{ "src": "icons/sc-phone.png", "sizes": "96x96", "type": "image/png" }] }
+    {
+      "name": "Driver: talk to SafarBol",
+      "short_name": "Driver",
+      "url": "./app.html?role=driver",
+      "icons": [
+        {
+          "src": "icons/sc-driver.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Owner: every vehicle, every rupee",
+      "short_name": "Owner",
+      "url": "./app.html?role=owner",
+      "icons": [
+        {
+          "src": "icons/sc-owner.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Live demo trip",
+      "short_name": "Demo",
+      "url": "./demo.html",
+      "icons": [
+        {
+          "src": "icons/sc-demo.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Phone-call version",
+      "short_name": "Phone call",
+      "url": "./phone.html",
+      "icons": [
+        {
+          "src": "icons/sc-phone.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }

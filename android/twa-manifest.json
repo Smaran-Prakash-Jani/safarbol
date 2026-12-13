@@ -12,33 +12,63 @@
   "navigationDividerColorDark": "#06080D",
   "backgroundColor": "#06080D",
   "enableNotifications": false,
-  "startUrl": "/driver.html",
+  "startUrl": "/app.html",
   "iconUrl": "https://safarbol.vercel.app/icons/icon-512.png",
   "maskableIconUrl": "https://safarbol.vercel.app/icons/maskable-512.png",
   "monochromeIconUrl": "https://safarbol.vercel.app/icons/mono-512.png",
   "splashScreenFadeOutDuration": 300,
-  "signingKey": { "path": "./safarbol.keystore", "alias": "safarbol" },
-  "appVersionName": "1.0.0",
-  "appVersionCode": 1,
+  "signingKey": {
+    "path": "./safarbol.keystore",
+    "alias": "safarbol"
+  },
+  "appVersionName": "1.1.0",
+  "appVersionCode": 2,
   "shortcuts": [
-    { "name": "Driver: talk to SafarBol", "shortName": "Driver", "url": "/driver.html", "chosenIconUrl": "https://safarbol.vercel.app/icons/sc-driver.png" },
-    { "name": "Owner: every truck, every rupee", "shortName": "Owner", "url": "/owner.html", "chosenIconUrl": "https://safarbol.vercel.app/icons/sc-owner.png" },
-    { "name": "Live demo trip", "shortName": "Demo", "url": "/demo.html", "chosenIconUrl": "https://safarbol.vercel.app/icons/sc-demo.png" },
-    { "name": "Phone-call version", "shortName": "Phone call", "url": "/phone.html", "chosenIconUrl": "https://safarbol.vercel.app/icons/sc-phone.png" }
+    {
+      "name": "Driver: talk to SafarBol",
+      "shortName": "Driver",
+      "url": "/app.html?role=driver",
+      "chosenIconUrl": "https://safarbol.vercel.app/icons/sc-driver.png"
+    },
+    {
+      "name": "Owner: every vehicle, every rupee",
+      "shortName": "Owner",
+      "url": "/app.html?role=owner",
+      "chosenIconUrl": "https://safarbol.vercel.app/icons/sc-owner.png"
+    },
+    {
+      "name": "Live demo trip",
+      "shortName": "Demo",
+      "url": "/demo.html",
+      "chosenIconUrl": "https://safarbol.vercel.app/icons/sc-demo.png"
+    },
+    {
+      "name": "Phone-call version",
+      "shortName": "Phone call",
+      "url": "/phone.html",
+      "chosenIconUrl": "https://safarbol.vercel.app/icons/sc-phone.png"
+    }
   ],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://safarbol.vercel.app/manifest.webmanifest",
   "fallbackType": "customtabs",
   "features": {},
-  "alphaDependencies": { "enabled": false },
+  "alphaDependencies": {
+    "enabled": false
+  },
   "enableSiteSettingsShortcut": true,
   "isChromeOSOnly": false,
   "isMetaQuest": false,
   "fullScopeUrl": "https://safarbol.vercel.app/",
   "minSdkVersion": 21,
   "orientation": "portrait",
-  "fingerprints": [{ "name": "release", "value": "1B:50:28:A5:41:63:F5:4F:F3:E2:F3:D6:14:C0:DA:D8:1F:5B:E1:CF:93:12:8E:21:15:90:45:11:EE:67:FD:44" }],
+  "fingerprints": [
+    {
+      "name": "release",
+      "value": "1B:50:28:A5:41:63:F5:4F:F3:E2:F3:D6:14:C0:DA:D8:1F:5B:E1:CF:93:12:8E:21:15:90:45:11:EE:67:FD:44"
+    }
+  ],
   "additionalTrustedOrigins": [],
   "retainedBundles": [],
-  "appVersion": "1.0.0"
+  "appVersion": "1.1.0"
 }
